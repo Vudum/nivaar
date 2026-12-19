@@ -1,14 +1,14 @@
 # Maxcure Pest Control
 
-Demo website, served at lvudum.com/khatam/.
+Demo website, served at lvudum.com/nivar/.
 
 - `site/`: the finished pages (plain HTML, CSS and JavaScript)
 - `source/build.py`: writes the HTML pages. Edit text here, then run `python3 source/build.py`
 
 ## Deploy on cPanel
 
-1. Git Version Control > Create, with this repository's clone URL and the path `repositories/khatam`.
-2. Manage > Pull or Deploy > Deploy HEAD Commit. This copies `site/` to `public_html/khatam`.
+1. Git Version Control > Create, with this repository's clone URL and the path `repositories/nivar`.
+2. Manage > Pull or Deploy > Deploy HEAD Commit. This copies `site/` to `public_html/nivar`.
 
 To update: push, then Update from Remote and Deploy HEAD Commit.
 
