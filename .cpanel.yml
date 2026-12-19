@@ -1,8 +1,8 @@
 ---
 # cPanel > Git Version Control > "Deploy HEAD Commit".
-# Copies the site into public_html/nivar only. Nothing else there is touched.
+# Copies the site into public_html/nivaar only. Nothing else there is touched.
 deployment:
   tasks:
-    - export DEPLOYPATH=$HOME/public_html/nivar
+    - export DEPLOYPATH=$HOME/public_html/nivaar
     - /bin/mkdir -p $DEPLOYPATH
     - /bin/cp -R site/. $DEPLOYPATH/
