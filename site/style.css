@@ -111,6 +111,8 @@ button,input,select{font:inherit;color:inherit}button{cursor:pointer}
 .rec{width:100%;border-collapse:collapse;line-height:1.35;align-self:start}.rec th,.rec td{text-align:left;padding:16px 16px 16px 0;border-bottom:1px solid #11111030;vertical-align:top;overflow-wrap:anywhere}.rec th{font-weight:600}.rec td+td{color:var(--soft)}
 .do .lead{max-width:40em}
 .rec small{display:block;font-size:16px;margin-top:4px;color:var(--ink)}
+.svc{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-self:start}.svc li{background:var(--pale);border-radius:12px;padding:20px 22px}.svc h3{font-size:19px;margin-bottom:8px}.svc p{font-size:16px;line-height:1.45;color:var(--soft)}.svc b{color:var(--ink);font-weight:600}
+@media(max-width:600px){.svc{grid-template-columns:minmax(0,1fr)}}
 .proof.plain{background:#fff}
 .ttl small{display:block;font-size:clamp(18px,1.5vw,22px);font-weight:600;letter-spacing:-.01em;line-height:1.3;margin-bottom:14px}
 .acts{display:flex;flex-wrap:wrap;gap:12px;margin-top:30px}.say .acts .btn{margin-top:0}
