@@ -16,12 +16,20 @@ While `DEMO = True` in `source/build.py`, search engines are told not to list th
 
 ## Dashboard (lvudum.com/nivaar/dashboard.php)
 
-Staff page to track clients and service visits. Demo login: `nivaar` / `nivaar` (set at the top of `site/dashboard.php`; change it before real customers' details go in).
+Staff page to track customers and service visits. Open it from the **Dashboard** button on the website. Demo login: `nivaar` / `nivaar` (set at the top of `site/dashboard.php`; change it before real customers' details go in). "How to use the dashboard" at the top of the page explains it in five steps.
 
-- **Add client:** name, WhatsApp number, house number, address, service, type of visit (new, complaint, AMC, follow-up), date, amount and repeat.
-- **Status:** Planned → Completed → Payment requested → Payment received. The orange button on each visit moves it to the next step.
-- **WhatsApp:** after adding a visit and after every status change, a ready message opens. Edit it if needed, then **Send on WhatsApp** or **Skip**.
-- **Repeat visits:** if a visit repeats (every 1, 3, 4, 6 or 12 months), completing it plans the next one automatically.
-- **History:** tap a client's name to see all their visits and when each status changed.
-- **Website requests:** enquiries sent from the Contact page appear at the top, with **Add as client**.
-- **Records** are saved in `nivaar-data/dashboard.json`, next to `public_html` (not public). Download that file from cPanel File Manager to keep a backup.
+**Visits**
+- **+ Add customer:** name, WhatsApp number, house number, address, service, type of visit (new, complaint, AMC, follow-up), date, amount and repeat.
+- **Orange button:** moves a visit Planned → Completed → Payment requested → Payment received. The progress line on each visit shows the current step.
+- **WhatsApp:** after each step a ready message opens. **Send on WhatsApp** opens WhatsApp and returns to the list; the visit then shows "✓ WhatsApp sent".
+- **Change date** and **More → Cancel this visit** (with "also stop the repeat visits"). Cancelled visits stay in the customer's history.
+- **Repeat visits:** completing a repeating visit plans the next one; its date can be changed on the message screen.
+- **Today at a glance:** visits today, overdue visits, and money waiting for payment.
+- **Website requests:** enquiries from the Contact page appear at the top, with **Add as customer**.
+
+**Customers**
+- Every customer with last service, next visit and number of visits. Filters: last service (3, 6, 12 months ago, or not yet), service, next visit, contract, and name/phone/area.
+- Tick customers, choose a ready message or write one ({name}, {last_service}, {last_date} are filled in), then send it to each in turn.
+- **Download as spreadsheet** for a backup or to open in Excel.
+
+**Records** are saved in `nivaar-data/dashboard.json`, next to `public_html` (not public).
