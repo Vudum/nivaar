@@ -155,7 +155,7 @@ def shell(f, title, desc, body, cur='', js='fx.js', tone='#111110', preload=''):
 <script type="application/ld+json">{ld}</script></head>
 <body style="--tone:{tone}">
 {body.replace('@TOP@', top)}
-<footer><div><b>Maxcure Pest Control</b><br>Science. Safety. Protection.<br>Established 2017<br><br>{ADDR},<br>Nizampet, Hyderabad 500090<br><a href="tel:{TEL}">{PHONE}</a><br><a href="mailto:{MAIL}">{MAIL}</a></div><div class="sv">{sv}</div><div>{''.join(f'<a href="{a}.html">{b}</a><br>' for a,b in nav)}<a href="privacy.html">Privacy</a></div></footer>
+<footer><div><b>Maxcure Pest Control</b><br>Science. Safety. Protection.<br>Established 2017<br><br>{ADDR},<br>Nizampet, Hyderabad 500090<br><a href="tel:{TEL}">{PHONE}</a><br><a href="mailto:{MAIL}">{MAIL}</a></div><div class="sv">{sv}</div><div>{''.join(f'<a href="{a}.html">{b}</a><br>' for a,b in nav)}<a href="privacy.html">Privacy</a><br><a href="dashboard.php">Dashboard</a></div></footer>
 <div class="bar"><a class="btn" href="tel:{TEL}">{I["call"]}Call now</a><a class="btn w" {WA}>{I["wa"]}WhatsApp</a></div>
 <script src="{js}" defer></script>
 </body></html>'''
