@@ -38,3 +38,12 @@ fieldset{border:0;padding:0;margin:20px 0 0}legend{font-weight:700;font-size:17p
 .reqs{border-color:#f9c6ae}.reqs h2{margin-top:0}.req{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 16px;padding:12px 0;border-top:1px solid var(--line)}.req .row{margin:0}
 .empty{text-align:center}.empty .row{justify-content:center}
 @media(max-width:600px){.grid{grid-template-columns:1fr}.bar .main{padding:8px 12px}.search{max-width:none}.card{padding:16px}}
+
+/* coloured stripe on each visit, by status */
+.visit{border-left:6px solid var(--line)}.visit.planned{border-left-color:#4a7fd4}.visit.completed{border-left-color:#2e9e5a}.visit.pay_requested{border-left-color:#e0a020}.visit.paid{border-left-color:#1aa58a}
+/* type of visit labels */
+.tag{display:inline-block;padding:2px 10px;border-radius:6px;font-size:13px;font-weight:600;text-decoration:none;border:1px solid transparent}
+.tag.new{background:#efe7fb;color:#5b2ea6}.tag.complaint{background:#fde2e0;color:#a3221a}.tag.amc{background:#e0f0fb;color:#145a8a}.tag.follow{background:#f1f1ef;color:#5a5955;border-color:#d8d6d1}.tag.repeat{background:#fff;color:#111;border-color:#111}
+.types{display:flex;flex-wrap:wrap;gap:6px;align-items:center;width:100%;font-size:14px}.types>a:not(.tag){padding:2px 10px;border-radius:6px;text-decoration:none;font-weight:600;font-size:13px;border:1px solid var(--line);background:#fff}
+.types a.on{outline:2px solid var(--ink);outline-offset:1px}
+.key{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:14px;margin:-8px 0 20px}

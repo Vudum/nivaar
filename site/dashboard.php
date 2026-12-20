@@ -17,6 +17,7 @@ const STATUS = ['planned' => 'Planned', 'completed' => 'Completed', 'pay_request
 const NEXT = ['planned' => ['completed', 'Mark completed'], 'completed' => ['pay_requested', 'Request payment'], 'pay_requested' => ['paid', 'Mark paid']];
 const SERVICES = ['Termite control', 'Cockroach control', 'Rats and mice', 'Bed bugs', 'Mosquito control', 'House flies', 'Wood borer', 'Honey bee removal', 'Bird netting', 'Ant control', 'General pest control', 'Other'];
 const KINDS = ['New service', 'Complaint', 'Annual contract (AMC)', 'Follow-up'];
+const KIND_TAG = ['New service' => ['new', 'New'], 'Complaint' => ['complaint', 'Complaint'], 'Annual contract (AMC)' => ['amc', 'AMC'], 'Follow-up' => ['follow', 'Follow-up']];
 const REPEAT = [0 => 'Does not repeat', 1 => 'Every month', 3 => 'Every 3 months', 4 => 'Every 4 months', 6 => 'Every 6 months', 12 => 'Every year'];
 
 $DIR = getenv('ENQUIRY_DIR') ?: dirname($_SERVER['DOCUMENT_ROOT']) . '/nivaar-data';
@@ -234,6 +235,12 @@ $flash = $_SESSION['flash'] ?? ''; unset($_SESSION['flash']);
 $today = date('Y-m-d');
 
 function chip(string $s): string { return '<span class="chip ' . e($s) . '">' . e(STATUS[$s]) . '</span>'; }
+function tags(array $v): string {          // coloured labels: type of visit, and repeat
+    [$cls, $label] = KIND_TAG[$v['kind']] ?? ['new', $v['kind']];
+    $t = '<span class="tag ' . $cls . '">' . e($label) . '</span>';
+    if ($v['repeat']) $t .= '<span class="tag repeat">↻ ' . e(REPEAT[$v['repeat']]) . '</span>';
+    return $t;
+}
 function when(array $v, string $today): string {
     if ($v['status'] !== 'planned') return '';
     if ($v['date'] === $today) return ' <span class="flag today">Today</span>';
@@ -352,9 +359,9 @@ w.addEventListener('click',()=>{w.href='https://wa.me/'+w.dataset.num+'?text='+e
 </section>
 <h2>History (<?= count($vs) ?> visit<?= count($vs) === 1 ? '' : 's' ?>)</h2>
 <?php foreach ($vs as $v): ?>
-<article class="card visit">
-  <div class="top"><b><?= e(nice_date($v['date'])) ?></b> <?= chip($v['status']) ?><?= when($v, $today) ?></div>
-  <p><?= e($v['service']) ?> · <?= e($v['kind']) ?><?= $v['amount'] !== '' ? ' · Rs. ' . e($v['amount']) : '' ?><?= $v['repeat'] ? ' · ' . e(REPEAT[$v['repeat']]) : '' ?></p>
+<article class="card visit <?= e($v['status']) ?>">
+  <div class="top"><b><?= e(nice_date($v['date'])) ?></b> <?= chip($v['status']) ?><?= tags($v) ?><?= when($v, $today) ?></div>
+  <p><?= e($v['service']) ?><?= $v['amount'] !== '' ? ' · Rs. ' . e($v['amount']) : '' ?></p>
   <?php if ($v['note']): ?><p class="soft"><?= e($v['note']) ?></p><?php endif ?>
   <ol class="log"><?php foreach ($v['log'] as [$s, $at]): ?><li><?= e(STATUS[$s] ?? $s) ?> <span><?= e(date('j M Y, g:i a', strtotime($at))) ?></span></li><?php endforeach ?></ol>
   <div class="row"><?php if (isset(NEXT[$v['status']])): ?><form method="post"><?= hidden_fields('status', ['vid' => $v['id'], 'status' => NEXT[$v['status']][0]]) ?><button class="btn main"><?= e(NEXT[$v['status']][1]) ?></button></form><?php endif ?>
@@ -366,9 +373,14 @@ w.addEventListener('click',()=>{w.href='https://wa.me/'+w.dataset.num+'?text='+e
   $tab = $_GET['tab'] ?? 'planned';
   if (!isset(STATUS[$tab]) && $tab !== 'all') $tab = 'planned';
   $q = mb_strtolower(trim((string)($_GET['q'] ?? '')));
+  $type = (string)($_GET['type'] ?? '');
+  $types = ['new' => 'New', 'complaint' => 'Complaint', 'amc' => 'AMC', 'follow' => 'Follow-up', 'repeat' => '↻ Repeating'];
+  if (!isset($types[$type])) $type = '';
+  $is = fn($v) => $type === '' || ($type === 'repeat' ? $v['repeat'] > 0 : (KIND_TAG[$v['kind']][0] ?? '') === $type);
   $count = array_fill_keys(array_keys(STATUS), 0);
-  foreach ($D['visits'] as $v) $count[$v['status']]++;
-  $list = array_filter($D['visits'], function ($v) use ($tab, $q, $D) {
+  foreach ($D['visits'] as $v) if ($is($v)) $count[$v['status']]++;
+  $list = array_filter($D['visits'], function ($v) use ($tab, $q, $D, $is) {
+      if (!$is($v)) return false;
       if ($q !== '') { $c = $D['clients'][$v['client']]; return str_contains(mb_strtolower(implode(' ', [$c['name'], $c['phone'], $c['house'], $c['address'], $v['service'], $v['kind']])), $q); }
       return $tab === 'all' || $v['status'] === $tab;
   });
@@ -376,6 +388,7 @@ w.addEventListener('click',()=>{w.href='https://wa.me/'+w.dataset.num+'?text='+e
   $reqs = requests($D); ?>
 <h1>Dashboard</h1>
 <p class="soft steps"><b>How it works:</b> 1. Add a client and their visit. 2. Press the orange button as the work moves on: completed, payment requested, payment received. 3. After each step, send the ready WhatsApp message, or skip it.</p>
+<p class="key"><b>Colours:</b> <?= chip('planned') ?> <?= chip('completed') ?> <?= chip('pay_requested') ?> <?= chip('paid') ?> <span class="flag today">Today</span> <span class="flag late">Overdue</span></p>
 
 <?php if ($reqs): ?>
 <section class="card reqs">
@@ -389,8 +402,12 @@ w.addEventListener('click',()=>{w.href='https://wa.me/'+w.dataset.num+'?text='+e
 
 <div class="tools">
   <nav class="tabs">
-    <?php foreach (STATUS as $s => $label): ?><a class="<?= $tab === $s && $q === '' ? 'on' : '' ?>" href="?tab=<?= e($s) ?>"><?= e($label) ?> <span><?= $count[$s] ?></span></a><?php endforeach ?>
-    <a class="<?= $tab === 'all' && $q === '' ? 'on' : '' ?>" href="?tab=all">All <span><?= count($D['visits']) ?></span></a>
+    <?php foreach (STATUS as $s => $label): ?><a class="<?= $tab === $s && $q === '' ? 'on' : '' ?>" href="?tab=<?= e($s) ?>&type=<?= e($type) ?>"><?= e($label) ?> <span><?= $count[$s] ?></span></a><?php endforeach ?>
+    <a class="<?= $tab === 'all' && $q === '' ? 'on' : '' ?>" href="?tab=all&type=<?= e($type) ?>">All <span><?= array_sum($count) ?></span></a>
+  </nav>
+  <nav class="types"><span class="soft">Show:</span>
+    <a class="<?= $type === '' ? 'on' : '' ?>" href="?tab=<?= e($tab) ?>">Every type</a>
+    <?php foreach ($types as $k => $label): ?><a class="tag <?= e($k) ?><?= $type === $k ? ' on' : '' ?>" href="?tab=<?= e($tab) ?>&type=<?= e($k) ?>"><?= e($label) ?></a><?php endforeach ?>
   </nav>
   <form class="search" method="get"><input name="q" type="search" placeholder="Search name, phone, area" value="<?= e($_GET['q'] ?? '') ?>"><button class="btn plain">Search</button></form>
 </div>
@@ -406,11 +423,11 @@ w.addEventListener('click',()=>{w.href='https://wa.me/'+w.dataset.num+'?text='+e
 <?php endif ?>
 
 <?php foreach ($list as $v): $c = $D['clients'][$v['client']]; ?>
-<article class="card visit">
-  <div class="top"><b><?= e(nice_date($v['date'])) ?></b> <?= chip($v['status']) ?><?= when($v, $today) ?></div>
+<article class="card visit <?= e($v['status']) ?>">
+  <div class="top"><b><?= e(nice_date($v['date'])) ?></b> <?= chip($v['status']) ?><?= tags($v) ?><?= when($v, $today) ?></div>
   <h3><a href="?client=<?= e($c['id']) ?>"><?= e($c['name']) ?></a></h3>
   <p><?= e(trim($c['house'] . ', ' . $c['address'], ', ')) ?> · <?= e($c['phone']) ?></p>
-  <p class="soft"><?= e($v['service']) ?> · <?= e($v['kind']) ?><?= $v['amount'] !== '' ? ' · Rs. ' . e($v['amount']) : '' ?><?= $v['repeat'] ? ' · ' . e(REPEAT[$v['repeat']]) : '' ?></p>
+  <p class="soft"><?= e($v['service']) ?><?= $v['amount'] !== '' ? ' · Rs. ' . e($v['amount']) : '' ?></p>
   <div class="row">
     <?php if (isset(NEXT[$v['status']])): ?><form method="post"><?= hidden_fields('status', ['vid' => $v['id'], 'status' => NEXT[$v['status']][0]]) ?><button class="btn main"><?= e(NEXT[$v['status']][1]) ?></button></form><?php else: ?><span class="done">All done</span><?php endif ?>
     <a class="btn plain" href="?msg=<?= e($v['id']) ?>">Message</a>
