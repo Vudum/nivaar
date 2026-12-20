@@ -205,6 +205,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             return [$vid, $isNew || $before !== $f['status']];
         });
         if ($isNew) go('msg=' . $id);                         // offer the WhatsApp message straight away
+        $back = field('back', 12);
+        if ($back !== '' && isset(load()['visits'][$back])) { flash('Date changed. The message below now uses the new date.'); go('msg=' . $back); }
         flash('Saved.'); go('client=' . load()['visits'][$id]['client']);
     }
 
@@ -294,6 +296,11 @@ function options(array $list, string $sel, bool $keys = false): string {
   $v = $D['visits'][$_GET['msg']]; $c = $D['clients'][$v['client']]; $text = message($D, $v); $num = wa_number($c['phone']); ?>
 <section class="card send">
   <p class="soft">Status is now <?= chip($v['status']) ?></p>
+  <?php if ($v['status'] === 'completed' && !empty($v['next_id']) && isset($D['visits'][$v['next_id']])): ?>
+  <div class="next"><span>↻ Next visit planned for <b><?= e(nice_date($D['visits'][$v['next_id']]['date'])) ?></b></span><a class="btn plain" href="?form=<?= e($v['next_id']) ?>&back=<?= e($v['id']) ?>">Change date</a></div>
+  <?php elseif ($v['status'] === 'completed'): ?>
+  <div class="next"><span>No next visit planned for this client.</span><a class="btn plain" href="?form=new&again=<?= e($c['id']) ?>">Plan next visit</a></div>
+  <?php endif ?>
   <h1>Send a WhatsApp message to <?= e($c['name']) ?>?</h1>
   <p class="soft">You can change the message before sending. It goes to <?= e($c['phone']) ?>.</p>
   <textarea id="text" rows="6"><?= e($text) ?></textarea>
@@ -317,7 +324,7 @@ w.addEventListener('click',()=>{w.href='https://wa.me/'+w.dataset.num+'?text='+e
 <form class="card" method="post">
   <h1><?= $v ? 'Edit visit' : ($c ? 'Plan another visit for ' . e($c['name']) : 'Add a client and visit') ?></h1>
   <?php if ($rq): ?><p class="soft">From a website request. Their message: “<?= e($rq['Message'] ?: '—') ?>”</p><?php endif ?>
-  <?= hidden_fields('save', ['vid' => $v ? $vid : '', 'cid' => $cid, 'req' => $rq ? (string)$_GET['req'] : '']) ?>
+  <?= hidden_fields('save', ['vid' => $v ? $vid : '', 'cid' => $cid, 'req' => $rq ? (string)$_GET['req'] : '', 'back' => (string)($_GET['back'] ?? '')]) ?>
   <fieldset><legend>1. Client</legend>
     <div class="grid">
       <label>Name *<input name="name" value="<?= e($name) ?>" required></label>
@@ -337,7 +344,7 @@ w.addEventListener('click',()=>{w.href='https://wa.me/'+w.dataset.num+'?text='+e
     </div>
     <label>Note<input name="note" placeholder="Kitchen and bathrooms. Call before coming." value="<?= e($val('note')) ?>"></label>
   </fieldset>
-  <div class="row"><button class="btn main">Save</button><a class="btn plain" href="dashboard.php">Cancel</a></div>
+  <div class="row"><button class="btn main">Save</button><a class="btn plain" href="<?= isset($_GET['back']) ? '?msg=' . e($_GET['back']) : 'dashboard.php' ?>">Cancel</a></div>
 </form>
 <?php if ($v): ?>
 <form class="card danger" method="post">

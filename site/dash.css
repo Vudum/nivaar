@@ -47,3 +47,4 @@ fieldset{border:0;padding:0;margin:20px 0 0}legend{font-weight:700;font-size:17p
 .types{display:flex;flex-wrap:wrap;gap:6px;align-items:center;width:100%;font-size:14px}.types>a:not(.tag){padding:2px 10px;border-radius:6px;text-decoration:none;font-weight:600;font-size:13px;border:1px solid var(--line);background:#fff}
 .types a.on{outline:2px solid var(--ink);outline-offset:1px}
 .key{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:14px;margin:-8px 0 20px}
+.next{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px 12px;background:#f1f1ef;border-radius:10px;padding:10px 14px;margin:10px 0 14px}
