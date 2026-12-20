@@ -282,4 +282,11 @@ if not DEMO:
     (OUT/'sitemap.xml').write_text('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' + ''.join(f'<url><loc>{BASE}{"" if p=="index.html" else p}</loc></url>' for p in pages) + '</urlset>')
     (OUT/'robots.txt').write_text(f'User-agent: *\nAllow: /\nSitemap: {BASE}sitemap.xml\n')
 
+# Each page asks for the style and script files by a version number that changes
+# whenever the file changes, so visitors never keep an old copy after an update.
+import hashlib, re
+VER = {n: hashlib.md5((OUT/n).read_bytes()).hexdigest()[:8] for n in ('style.css','fx.js','home.js','roach.js')}
+for p in OUT.glob('*.html'):
+    p.write_text(re.sub(r'(href|src)="(style\.css|fx\.js|home\.js|roach\.js)"', lambda m: f'{m[1]}="{m[2]}?v={VER[m[2]]}"', p.read_text()))
+
 print(len(list(OUT.glob('*.html'))), 'pages written')
