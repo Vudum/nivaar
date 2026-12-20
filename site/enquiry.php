@@ -16,7 +16,7 @@ $get = function (string $k, int $max, bool $lines = false): string {
     $v = preg_replace($lines ? '/[^\P{C}\n]/u' : '/\p{C}+/u', $lines ? '' : ' ', str_replace("\r", '', $v)) ?? '';
     return trim(mb_substr($v, 0, $max));
 };
-if ($get('website', 50) !== '') reply(200, true);              // filled only by bots
+if ($get('mx_ref', 50) !== '') reply(200, true);              // filled only by bots
 $row = ['Name' => $get('name', 80), 'Phone' => $get('phone', 20), 'Property' => $get('place', 40), 'Service' => $get('pest', 60), 'Area' => $get('area', 80), 'Message' => $get('msg', 1500, true)];
 if ($row['Name'] === '' || $row['Area'] === '' || !preg_match('/^[0-9+ ]{8,20}$/', $row['Phone'])) reply(422, false);
 
