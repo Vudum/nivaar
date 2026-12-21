@@ -108,3 +108,10 @@ fieldset{border:0;padding:0;margin:20px 0 0}legend{font-weight:700;font-size:17p
  .cust td:first-child{grid-row:span 4;padding-left:16px}.cust td[data-l]::before{content:attr(data-l) ": ";color:var(--soft);font-size:13px}.cust td[data-l] br{display:none}.cust td[data-l] br+.soft::before{content:" · "}
  .gsend{flex-direction:column;align-items:stretch}
 }
+
+/* message screen: the new status is the headline */
+.status-now{border-radius:12px;padding:14px 16px;margin-bottom:14px;border-left:6px solid}
+.status-now h1{margin:2px 0 0;font-size:clamp(24px,5vw,30px)}.status-now .soft{font-size:14px}
+.status-now.planned{background:#e8f0fe;border-color:#4a7fd4;color:#1a4fa0}.status-now.completed{background:#e6f4ea;border-color:#2e9e5a;color:#1e6b3a}
+.status-now.pay_requested{background:#fff1d6;border-color:#e0a020;color:#8a5300}.status-now.paid{background:#e1f5f0;border-color:#1aa58a;color:#0d6b58}.status-now.cancelled{background:#ecebe8;border-color:#9a9893;color:#55534e}
+.ask{font-size:19px;margin:16px 0 4px}

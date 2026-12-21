@@ -243,7 +243,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         });
         $back = field('back', 12);
         if ($back !== '' && isset(load()['visits'][$back])) { flash('Date changed. The message below now uses the new date.'); go('msg=' . $back); }
-        if ($tell) go('msg=' . $id);                          // offer the WhatsApp message straight away
+        if ($tell) go('msg=' . $id . '&changed=1');                          // offer the WhatsApp message straight away
         flash('Saved.'); go('client=' . load()['visits'][$id]['client']);
     }
 
@@ -251,7 +251,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     elseif ($do === 'status') {
         $vid = field('vid', 12); $s = field('status', 20);
         if (in_array($s, FLOW, true)) change(function (&$d) use ($vid, $s) { if (isset($d['visits'][$vid])) set_status($d, $vid, $s); });
-        go('msg=' . urlencode($vid));
+        go('msg=' . urlencode($vid) . '&changed=1');
     }
     // Change the date of a planned visit
     elseif ($do === 'date') {
@@ -275,7 +275,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             $d['visits'][$vid]['why'] = field('why', 200);
             if ($stop) { $d['visits'][$vid]['repeat'] = 0; $d['visits'][$vid]['stopped'] = true; }
         });
-        go('msg=' . urlencode($vid));
+        go('msg=' . urlencode($vid) . '&changed=1');
     }
     // "Send on WhatsApp" was pressed for a visit: note it, so the card shows it was sent
     elseif ($do === 'sent') {
@@ -452,13 +452,16 @@ function visit_card(array $D, array $v, string $today, bool $showName = true): s
 <?php elseif (isset($_GET['msg'], $D['visits'][$_GET['msg']])): /* ======================= WHATSAPP MESSAGE ======================= */
   $v = $D['visits'][$_GET['msg']]; $c = $D['clients'][$v['client']]; $text = message($D, $v); $at = $v['sent'][$v['status']] ?? ''; ?>
 <section class="card send">
-  <p class="soft">This visit is now <?= chip($v['status']) ?></p>
+  <div class="status-now <?= e($v['status']) ?>">
+    <span class="soft"><?= e($c['name']) ?> · <?= e($v['service']) ?> · <?= e(nice_date($v['date'])) ?></span>
+    <h1><?= isset($_GET['changed']) ? 'Status changed to ' : 'Status: ' ?><?= e(STATUS[$v['status']]) ?></h1>
+  </div>
   <?php if ($v['status'] === 'completed' && !empty($v['next_id']) && ($D['visits'][$v['next_id']]['status'] ?? '') === 'planned'): ?>
   <div class="next"><span>↻ Next visit planned for <b><?= e(nice_date($D['visits'][$v['next_id']]['date'])) ?></b></span><a class="btn plain" href="?form=<?= e($v['next_id']) ?>&back=<?= e($v['id']) ?>">Change date</a></div>
   <?php elseif ($v['status'] === 'completed'): ?>
   <div class="next"><span>No next visit planned for this customer.</span><a class="btn plain" href="?form=new&again=<?= e($c['id']) ?>">Plan next visit</a></div>
   <?php endif ?>
-  <h1>Tell <?= e($c['name']) ?> on WhatsApp?</h1>
+  <h2 class="ask">Send <?= e($c['name']) ?> a WhatsApp message?</h2>
   <p class="soft">Change the message if you like. It goes to <?= e($c['phone']) ?>.<?= $at ? ' <b>Already sent ' . e(nice_time($at)) . '.</b>' : '' ?></p>
   <textarea id="text" rows="6"><?= e($text) ?></textarea>
   <div class="row">
@@ -687,16 +690,6 @@ document.querySelectorAll('.gsend .wa').forEach(a=>a.addEventListener('click',()
   <a href="?tab=pay_requested"><b>Rs. <?= e(number_format($payRs)) ?></b><span>waiting for payment (<?= $payN ?>)</span></a>
 </section>
 <?php endif ?>
-<details class="help"<?= $D['visits'] ? '' : ' open' ?>><summary>How to use the dashboard</summary>
-  <ol>
-    <li><b>+ Add customer</b>: enter their details and the visit. A ready WhatsApp message opens. Send it, or press Not now.</li>
-    <li>When the work moves on, press the <b>orange button</b> on the visit: Mark completed → Request payment → Mark paid. The line under the visit shows where it is now.</li>
-    <li>After each step, send the WhatsApp message. The visit then shows <b>✓ WhatsApp sent</b>.</li>
-    <li>Customer wants another day? <b>Change date</b>. Does not want it? <b>More → Cancel this visit</b>.</li>
-    <li><b>Customers</b> (top): see everyone, find who needs a reminder, and send them a message.</li>
-  </ol>
-  <p class="key">Colours: <?= chip('planned') ?> <?= chip('completed') ?> <?= chip('pay_requested') ?> <?= chip('paid') ?> <?= chip('cancelled') ?> <span class="flag today">Today</span> <span class="flag late">Overdue</span></p>
-</details>
 
 <?php if ($reqs): ?>
 <section class="card reqs">
