@@ -24,7 +24,8 @@ if (preg_match('/^[0-9a-f]{24}$/', $key)) {
 }
 if (!$v || !$c) http_response_code(404);
 $inv = $v['invoice'] ?? [];
-$total = $v ? array_sum(array_map(fn($i) => (float)$i[1], $inv['items'])) : 0;
+$tt = $v ? invoice_totals($inv) : ['sub' => 0, 'rate' => 0, 'tax' => 0, 'total' => 0];
+$total = $tt['total'];
 $paid = $v && $v['status'] === 'paid';
 ?>
 <!DOCTYPE html>
@@ -65,8 +66,10 @@ tbody tr:nth-child(even) td{background:#faf9f7}
 th:first-child,td:first-child{width:44px;color:var(--soft)}
 th:last-child,td:last-child{text-align:right;white-space:nowrap}
 .total{display:flex;justify-content:flex-end;margin-top:4px}
-.total div{min-width:min(300px,100%);display:flex;justify-content:space-between;align-items:baseline;gap:20px;padding:16px 12px;border-bottom:3px solid var(--orange)}
-.total span{font-weight:700}.total strong{font-size:24px;font-weight:800}
+.sums{min-width:min(320px,100%)}
+.sums p{display:flex;justify-content:space-between;gap:20px;padding:8px 12px;color:#3d3b37}.sums b{font-weight:600}
+.sums .grand{align-items:baseline;padding:16px 12px;border-bottom:3px solid var(--orange);color:var(--ink)}
+.grand span{font-weight:700}.grand strong{font-size:24px;font-weight:800}
 .pay{margin-top:24px;display:flex;gap:12px;align-items:flex-start;background:#f6f5f2;border-radius:12px;padding:14px 16px;font-size:14.5px}
 .pay svg{width:22px;flex-shrink:0;margin-top:1px}
 .thanks{margin-top:26px;text-align:center;font-weight:600;font-size:17px}
@@ -77,7 +80,7 @@ th:last-child,td:last-child{text-align:right;white-space:nowrap}
 .tools a{background:#25d366;color:#06301a}.tools svg{width:18px}
 .miss{max-width:520px;margin:90px auto;text-align:center;padding:0 20px}.miss h1{font-size:28px;margin-bottom:10px}
 @media(max-width:600px){.paper{margin:12px 10px;border-radius:16px}.sum{grid-template-columns:1fr 1fr}.sum .to{grid-column:1/-1}.title{text-align:left}.band{align-items:flex-start}th:first-child,td:first-child{display:none}td,th{padding-left:8px;padding-right:8px}}
-@media print{body{background:#fff}.paper{box-shadow:none;margin:0;max-width:none;border-radius:0}.tools{display:none}@page{margin:10mm}}
+@media print{body{background:#fff;font-size:14px}.paper{box-shadow:none;margin:0;max-width:none;border-radius:0}.tools{display:none}@page{margin:8mm}.band{padding:18px 28px}.body{padding:20px 28px 16px}td{padding:8px 12px}.sums p{padding:5px 12px}.sums .grand{padding:10px 12px}.due{padding:12px 18px}.svc{margin:16px 0 4px}.pay{margin-top:14px;padding:10px 14px}.thanks{margin-top:14px}.foot{padding:10px 28px}}
 </style>
 </head>
 <body>
@@ -86,8 +89,8 @@ th:last-child,td:last-child{text-align:right;white-space:nowrap}
 <?php else: $logo = '<svg viewBox="340 -10 860 430" aria-hidden="true"><path fill="#f75d1f" d="M361 390 768 9l407 381h-80L768 95 441 390zM682 234h178v162H682z"/></svg>'; ?>
 <main class="paper">
   <header class="band">
-    <div class="brand"><?= $logo ?><div><b><?= e(COMPANY) ?></b><span>Science. Safety. Protection.</span></div></div>
-    <div class="title"><small>Invoice</small><strong><?= e($inv['no']) ?></strong></div>
+    <div class="brand"><?= $logo ?><div><b><?= e(COMPANY) ?></b><span><?= GSTIN !== '' ? 'GSTIN ' . e(GSTIN) : 'Science. Safety. Protection.' ?></span></div></div>
+    <div class="title"><small><?= $tt['rate'] > 0 ? 'Tax invoice' : 'Invoice' ?></small><strong><?= e($inv['no']) ?></strong></div>
   </header>
   <div class="body">
     <section class="sum">
@@ -102,7 +105,14 @@ th:last-child,td:last-child{text-align:right;white-space:nowrap}
       <thead><tr><th>#</th><th>Description</th><th>Amount</th></tr></thead>
       <tbody><?php foreach ($inv['items'] as $i => [$desc, $amt]): ?><tr><td><?= $i + 1 ?></td><td><?= e($desc) ?></td><td><?= e(money($amt)) ?></td></tr><?php endforeach ?></tbody>
     </table>
-    <div class="total"><div><span>Total</span><strong><?= e(money($total)) ?></strong></div></div>
+    <div class="total"><div class="sums">
+      <?php if ($tt['rate'] > 0): $half = rtrim(rtrim(number_format($tt['rate'] / 2, 1), '0'), '.'); ?>
+      <p><span>Subtotal</span><b><?= e(money($tt['sub'])) ?></b></p>
+      <p><span>CGST <?= e($half) ?>%</span><b><?= e(money($tt['tax'] / 2)) ?></b></p>
+      <p><span>SGST <?= e($half) ?>%</span><b><?= e(money($tt['tax'] / 2)) ?></b></p>
+      <?php endif ?>
+      <p class="grand"><span>Total</span><strong><?= e(money($total)) ?></strong></p>
+    </div></div>
     <?php if (($inv['note'] ?? '') !== '' && !$paid): ?><p class="pay"><svg viewBox="0 0 24 24" fill="none" stroke="#f75d1f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/></svg><span><?= e($inv['note']) ?></span></p><?php endif ?>
     <p class="thanks">Thank you for choosing <?= e(COMPANY) ?>.</p>
   </div>

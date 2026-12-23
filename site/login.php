@@ -335,7 +335,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     elseif ($do === 'invoice') {
         $vid = field('vid', 12); $date = field('date', 10); $due = field('due', 10);
         $items = [];
-        foreach ((array)($_POST['desc'] ?? []) as $i => $desc) {
+        foreach (array_slice((array)($_POST['desc'] ?? []), 0, 200, true) as $i => $desc) {
             $desc = is_string($desc) ? trim(mb_substr($desc, 0, 120)) : '';
             $amt = preg_replace('/[^0-9.]/', '', (string)(((array)($_POST['amt'] ?? []))[$i] ?? ''));
             if ($desc !== '' || $amt !== '') $items[] = [$desc ?: 'Service', $amt === '' ? '0' : $amt];
@@ -343,12 +343,13 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         $problem = !$items ? 'Add at least one line with an amount.' : (!DateTime::createFromFormat('!Y-m-d', $date) ? 'Please choose the invoice date.'
             : (!DateTime::createFromFormat('!Y-m-d', $due) ? 'Please choose the due date.' : ($due < $date ? 'The due date cannot be before the invoice date.' : '')));
         if ($problem) { flash($problem); go('invoice=' . urlencode($vid) . (isset($_GET['changed']) ? '&changed=1' : '')); }
-        change(function (&$d) use ($vid, $date, $due, $items) {
+        $gst = (int)field('gst', 3); if (!in_array($gst, GST_RATES, true)) $gst = 0;
+        change(function (&$d) use ($vid, $date, $due, $items, $gst) {
             if (!isset($d['visits'][$vid])) return;
             $v = &$d['visits'][$vid];
             $inv = $v['invoice'] ?? ['no' => INVOICE_PREFIX . str_pad((string)$d['inv_next']++, 4, '0', STR_PAD_LEFT), 'key' => bin2hex(random_bytes(12))];
-            $v['invoice'] = ['date' => $date, 'due' => $due, 'items' => $items, 'note' => field('note', 300)] + $inv;
-            $v['amount'] = (string)array_sum(array_map(fn($x) => (float)$x[1], $items));
+            $v['invoice'] = ['date' => $date, 'due' => $due, 'items' => $items, 'gst' => $gst, 'note' => field('note', 300)] + $inv;
+            $v['amount'] = (string)invoice_totals($v['invoice'])['total'];      // the amount includes GST
             $v['log'][] = ['invoice', date('Y-m-d H:i'), $inv['no']];
             unset($v['sent'][$v['status']]);                // the customer has not seen this invoice yet
         });
@@ -624,7 +625,8 @@ w.addEventListener('click',()=>{
 <?php elseif (isset($_GET['invoice'], $D['visits'][$_GET['invoice']])): /* ======================= INVOICE ======================= */
   $v = $D['visits'][$_GET['invoice']]; $c = $D['clients'][$v['client']]; $inv = $v['invoice'] ?? null;
   $items = $inv['items'] ?? [[$v['service'] . ' (' . (KIND_TAG[$v['kind']][1] ?? $v['kind']) . ') on ' . nice_date($v['date']), $v['amount']]];
-  while (count($items) < 3) $items[] = ['', '']; ?>
+  while (count($items) < 2) $items[] = ['', ''];
+  $gst = (int)($inv['gst'] ?? (GSTIN !== '' ? 18 : 0)); ?>
 <?php if (isset($_GET['changed'])): ?>
 <div class="status-now <?= e($v['status']) ?>"><span class="soft"><?= e($c['name']) ?> · <?= e($v['service']) ?> · <?= e(nice_date($v['date'])) ?></span><h1>Status changed to <?= e(STATUS[$v['status']]) ?></h1></div>
 <?php endif ?>
@@ -639,20 +641,33 @@ w.addEventListener('click',()=>{
   </div>
   <datalist id="svc-list"><?php foreach (SERVICES as $sv): ?><option value="<?= e($sv) ?>"><?php endforeach ?></datalist>
   <table class="lines">
+    <colgroup><col><col class="amt"></colgroup>
     <thead><tr><th>What for</th><th>Amount (Rs.)</th></tr></thead>
-    <tbody>
+    <tbody id="rows">
     <?php foreach ($items as [$d1, $a1]): ?>
     <tr><td><input name="desc[]" list="svc-list" value="<?= e($d1) ?>" placeholder="Pick a service or type" aria-label="What for"></td><td><input name="amt[]" inputmode="decimal" value="<?= e($a1) ?>" aria-label="Amount"></td></tr>
     <?php endforeach ?>
     </tbody>
-    <tfoot><tr><th>Total</th><th id="total"></th></tr></tfoot>
   </table>
+  <p><button type="button" class="btn plain" id="addrow">+ Add another line</button></p>
+  <table class="lines totals">
+    <colgroup><col><col class="amt"></colgroup>
+    <tfoot>
+      <tr class="subt"><td>Subtotal</td><td id="subtotal"></td></tr>
+      <tr class="subt"><td><label class="gst">GST <select name="gst" id="gst"><?php foreach (GST_RATES as $r): ?><option value="<?= $r ?>"<?= $r === $gst ? ' selected' : '' ?>><?= $r ? $r . '%' : 'No GST' ?></option><?php endforeach ?></select></label></td><td id="tax"></td></tr>
+      <tr><th>Total</th><th id="total"></th></tr>
+    </tfoot>
+  </table>
+  <?php if (GSTIN === ''): ?><p class="soft small">To charge GST, first add your GST number to business.php, so it shows on the invoice.</p><?php endif ?>
   <label>Note on the invoice<input name="note" value="<?= e($inv['note'] ?? PAY_NOTE) ?>"></label>
   <div class="row"><button class="btn main"><?= $inv ? 'Save invoice' : 'Save invoice and continue' ?> →</button><?php if ($inv): ?><a class="btn plain" target="_blank" rel="noopener" href="<?= e(invoice_link($v)) ?>">View as customer sees it</a><?php endif ?><a class="btn plain" href="?msg=<?= e($v['id']) ?>">Skip</a></div>
 </form>
 <script>
-const sum=()=>{let t=0;document.querySelectorAll('input[name="amt[]"]').forEach(i=>t+=parseFloat(i.value)||0);document.getElementById('total').textContent='Rs. '+t.toLocaleString('en-IN')};
-document.querySelectorAll('input[name="amt[]"]').forEach(i=>i.addEventListener('input',sum));sum();
+const rs=n=>'Rs. '+n.toLocaleString('en-IN',{maximumFractionDigits:2}),gst=document.getElementById('gst');
+const sum=()=>{let t=0;document.querySelectorAll('input[name="amt[]"]').forEach(i=>t+=parseFloat(i.value)||0);const x=Math.round(t*(+gst.value))/100;
+  document.getElementById('subtotal').textContent=rs(t);document.getElementById('tax').textContent=rs(x);document.getElementById('total').textContent=rs(t+x)};
+document.getElementById('rows').addEventListener('input',sum);gst.addEventListener('change',sum);sum();
+document.getElementById('addrow').addEventListener('click',()=>{const r=document.querySelector('#rows tr').cloneNode(true);r.querySelectorAll('input').forEach(i=>i.value='');document.getElementById('rows').append(r);r.querySelector('input').focus()});
 const idate=document.getElementById('idate'),idue=document.getElementById('idue');let dueTouched=<?= $inv ? 'true' : 'false' ?>;
 idue.addEventListener('input',()=>dueTouched=true);
 idate.addEventListener('change',()=>{if(dueTouched||!idate.value)return;const d=new Date(idate.value+'T12:00');d.setDate(d.getDate()+7);idue.value=d.toISOString().slice(0,10)});
