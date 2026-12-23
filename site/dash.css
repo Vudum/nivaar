@@ -8,7 +8,7 @@ a{color:inherit}
 /* top bar and the Visits / Customers switch */
 .bar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px max(4vw,16px);background:var(--ink);color:#fff}
 .brand{display:flex;align-items:center;gap:10px;text-decoration:none;line-height:1.1;font-size:14px}.brand svg{width:44px}.brand b{font-size:17px}
-.site{font-size:14px}
+.site{font-size:14px}.who{display:flex;align-items:center;gap:14px}
 .sub{position:sticky;top:0;z-index:3;display:flex;gap:6px;align-items:center;padding:8px max(4vw,16px);background:#fff;border-bottom:1px solid var(--line)}
 .sub a{padding:8px 16px;border-radius:999px;text-decoration:none;font-weight:600}.sub a.on{background:var(--ink);color:#fff}
 .sub .add{margin-left:auto;background:var(--orange);color:#111}
@@ -115,3 +115,18 @@ fieldset{border:0;padding:0;margin:20px 0 0}legend{font-weight:700;font-size:17p
 .status-now.planned{background:#e8f0fe;border-color:#4a7fd4;color:#1a4fa0}.status-now.completed{background:#e6f4ea;border-color:#2e9e5a;color:#1e6b3a}
 .status-now.pay_requested{background:#fff1d6;border-color:#e0a020;color:#8a5300}.status-now.paid{background:#e1f5f0;border-color:#1aa58a;color:#0d6b58}.status-now.cancelled{background:#ecebe8;border-color:#9a9893;color:#55534e}
 .ask{font-size:19px;margin:16px 0 4px}
+
+/* invoices and charges */
+.facts{grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}
+.facts li.owe b,.owe{color:#b4400b}.cust .owe{font-size:13px;font-weight:600}
+.bill-to{display:flex;flex-direction:column;background:var(--pale);border-radius:10px;padding:10px 14px;margin:14px 0}.bill-to .soft{font-size:13px}
+label.short{max-width:220px}
+.lines{width:100%;border-collapse:collapse;margin:14px 0}
+.lines th{text-align:left;font-size:13px;color:var(--soft);font-weight:600;padding:6px 4px}
+.lines td{padding:4px}.lines td:last-child,.lines th:last-child{width:150px}
+.lines input{width:100%}
+.lines tfoot th{font-size:18px;color:var(--ink);padding-top:10px;border-top:1px solid var(--line)}
+.bills td:first-child{width:auto;padding-left:20px;white-space:nowrap}
+@media(max-width:600px){.lines td:last-child,.lines th:last-child{width:100px}.bills tr{grid-template-columns:1fr}.bills td:first-child{grid-row:auto;padding-left:16px;font-weight:600}.bills td{padding-left:16px}}
+.how{margin:8px 0 14px;padding-left:20px}.how li{margin:2px 0}
+.two-dates{grid-template-columns:repeat(auto-fit,minmax(180px,240px));margin-top:4px}

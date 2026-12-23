@@ -1,12 +1,12 @@
 <?php
 // Receives the request form. Saves each enquiry outside the public folder and emails the business.
-const TO = 'maxcurepco@gmail.com';
+require __DIR__ . '/business.php';                   // company email and phone
 $json = strpos($_SERVER['HTTP_ACCEPT'] ?? '', "application/json") !== false;
 function reply(int $code, bool $ok): void {
     global $json;
     http_response_code($code);
     if ($json) { header('Content-Type: application/json'); echo json_encode(['ok' => $ok]); }
-    else { header('Content-Type: text/html; charset=utf-8'); echo '<p>' . ($ok ? 'Thank you. We have your request and will call you.' : 'Your request was not sent. Please call 72079 89304.') . '</p><p><a href="contact_us.html">Back</a></p>'; }
+    else { header('Content-Type: text/html; charset=utf-8'); echo '<p>' . ($ok ? 'Thank you. We have your request and will call you.' : 'Your request was not sent. Please call ' . PHONE . '.') . '</p><p><a href="contact_us.html">Back</a></p>'; }
     exit;
 }
 if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') reply(405, false);
@@ -20,7 +20,7 @@ if ($get('mx_ref', 50) !== '') reply(200, true);              // filled only by 
 $row = ['Name' => $get('name', 80), 'Phone' => $get('phone', 20), 'Property' => $get('place', 40), 'Service' => $get('pest', 60), 'Area' => $get('area', 80), 'Message' => $get('msg', 1500, true)];
 if ($row['Name'] === '' || $row['Area'] === '' || !preg_match('/^[0-9+ ]{8,20}$/', $row['Phone'])) reply(422, false);
 
-$dir = getenv('ENQUIRY_DIR') ?: dirname($_SERVER['DOCUMENT_ROOT']) . '/nivaar-data';
+$dir = data_dir();
 $saved = false;
 if (is_dir($dir) || @mkdir($dir, 0700, true)) {
     // at most 5 requests an hour from one address
@@ -46,6 +46,7 @@ if (is_dir($dir) || @mkdir($dir, 0700, true)) {
 }
 $body = '';
 foreach ($row as $k => $v) $body .= "$k: $v\n";
-$mailed = @mail(TO, 'New pest control request', $body, ['From' => 'Maxcure website <no-reply@lvudum.com>', 'Content-Type' => 'text/plain; charset=utf-8']);
+$host = preg_replace('/^www\./', '', preg_replace('/[^a-z0-9.\-]/', '', strtolower($_SERVER['SERVER_NAME'] ?? 'localhost')));   // this site's own domain
+$mailed = @mail(EMAIL, 'New pest control request', $body, ['From' => COMPANY . " website <no-reply@$host>", 'Content-Type' => 'text/plain; charset=utf-8']);
 if (!$saved && !$mailed) reply(500, false);
 reply(200, true);

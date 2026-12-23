@@ -1,8 +1,7 @@
 ---
-# cPanel > Git Version Control > "Deploy HEAD Commit".
-# Copies the site into public_html/nivaar only. Nothing else there is touched.
+# cPanel > Git Version Control > "Deploy HEAD Commit". Works on any cPanel hosting.
+# Copies the website (the site folder) into public_html, so it opens at your domain.
+# If public_html already has a folder called nivaar (as on lvudum.com), it goes there instead.
 deployment:
   tasks:
-    - export DEPLOYPATH=$HOME/public_html/nivaar
-    - /bin/mkdir -p $DEPLOYPATH
-    - /bin/cp -R site/. $DEPLOYPATH/
+    - D="$HOME/public_html"; if [ -d "$D/nivaar" ]; then D="$D/nivaar"; fi; /bin/cp -R site/. "$D/"
