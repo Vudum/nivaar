@@ -673,8 +673,8 @@ w.addEventListener('click',()=>{
 
 <?php elseif (isset($_GET['invoice'], $D['visits'][$_GET['invoice']])): /* ======================= INVOICE ======================= */
   $v = $D['visits'][$_GET['invoice']]; $c = $D['clients'][$v['client']]; $inv = $v['invoice'] ?? null;
-  $lines = $inv ? inv_lines($inv) : [['d' => $v['service'] . ' (' . (KIND_TAG[$v['kind']][1] ?? $v['kind']) . ') on ' . nice_date($v['date']), 's' => biz('sac'), 'q' => 1, 'p' => $v['amount'], 'a' => 0]];
-  $lines[] = ['d' => '', 's' => biz('sac'), 'q' => '', 'p' => '', 'a' => 0];
+  $blank = ['d' => '', 's' => biz('sac'), 'q' => '', 'p' => '', 'a' => 0];
+  $lines = $inv ? [...inv_lines($inv), $blank] : [$blank, $blank];      // a new invoice starts with empty lines
   $gst = (int)($inv['gst'] ?? (biz('gstin') !== '' ? 18 : 0));
   $num = fn($x) => $x === '' ? '' : rtrim(rtrim(number_format((float)$x, 2, '.', ''), '0'), '.'); ?>
 <?php if (isset($_GET['changed'])): ?>
