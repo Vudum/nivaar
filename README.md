@@ -14,7 +14,7 @@ Demo website, served at lvudum.com/nivaar/.
 
 To update: Update from Remote, then Deploy HEAD Commit.
 
-Company name, phone, email, address, GST number and invoice numbering are in `site/business.php`.
+Business details (company name, address, GST number, bank account for "Pay To", terms, next invoice number) are set in the dashboard under **Settings**. They are saved privately in `nivaar-data/business.json`, never in GitHub. `site/business.php` only holds the starting values.
 
 While `DEMO = True` in `source/build.py`, search engines are told not to list the site.
 
@@ -25,7 +25,7 @@ Staff page to track customers, service visits and invoices. Open it from the **L
 **Visits**
 - **+ Add customer:** name, WhatsApp number, house number, address, service, type of visit (new, complaint, AMC, follow-up), date, amount and repeat.
 - **Orange button:** moves a visit Planned → Completed → Payment requested → Payment received. The progress line on each visit shows the current step.
-- **Invoice:** **Request payment** first opens the invoice, filled in from the visit. Change the lines or amounts, save, and the WhatsApp message includes a link to it. The customer sees the invoice on their phone and can print it or save it as a PDF. When the payment is received it shows PAID. **More → Invoice** opens it again later.
+- **Invoice:** **Request payment** first opens the invoice, filled in from the visit. Each line has item, HSN/SAC, quantity and price; **+ Add another line** adds more. Choose GST (shown as SGST + CGST), the customer's GSTIN, and the due date. Invoices are numbered by financial year (26-27/70, 26-27/71, ...). The WhatsApp message includes a private link: the customer sees a tax invoice with the amount in words, Pay To bank details and signatory, and can print it or save it as a PDF. When the payment is received it shows Paid. **More → Invoice** opens it again later.
 - **WhatsApp:** after each step a ready message opens. **Send on WhatsApp** opens WhatsApp and returns to the list; the visit then shows "✓ WhatsApp sent".
 - **Change date** and **More → Cancel this visit** (with "also stop the repeat visits"). Cancelled visits stay in the customer's history.
 - **Repeat visits:** completing a repeating visit plans the next one; its date can be changed on the message screen.

@@ -132,3 +132,10 @@ label.short{max-width:220px}
 .two-dates{grid-template-columns:repeat(auto-fit,minmax(180px,240px));margin-top:4px}
 .lines tfoot td{padding:6px 4px}.lines tr.subt td{color:var(--soft)}.lines{table-layout:fixed}.lines tfoot td:last-child,.lines tfoot th:last-child{text-align:right;padding-right:10px}.lines .gst{display:flex;align-items:center;gap:8px;font-weight:400}.lines .gst select{width:auto;margin:0;padding:6px 10px}
 .lines tfoot td{vertical-align:middle}
+/* invoice lines: item, HSN/SAC, qty, price, amount */
+.items{display:grid;gap:8px;margin:16px 0 6px}
+.item{display:grid;grid-template-columns:1fr 100px 70px 120px 120px;gap:8px;align-items:center}
+.item input{margin:0}.item .f{font-weight:400;margin:0}.item .f span{display:none}#total,#subtotal,#tax{white-space:nowrap}.item .amt{text-align:right;font-weight:600;padding-right:6px}
+.item.head{font-size:13px;color:var(--soft);font-weight:600}.item.head span:last-child{text-align:right;padding-right:6px}
+@media(max-width:700px){.item{grid-template-columns:1fr 1fr 1fr;padding-bottom:10px;border-bottom:1px solid var(--line)}.item .f.d{grid-column:1/-1}.item .f span{display:block;font-size:12px;color:var(--soft)}.lines col.amt{width:130px}.item .amt{grid-column:1/-1}.item.head{display:none}
+ .item input[name="sac[]"]::placeholder{color:#999}}

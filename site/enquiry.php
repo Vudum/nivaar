@@ -6,7 +6,7 @@ function reply(int $code, bool $ok): void {
     global $json;
     http_response_code($code);
     if ($json) { header('Content-Type: application/json'); echo json_encode(['ok' => $ok]); }
-    else { header('Content-Type: text/html; charset=utf-8'); echo '<p>' . ($ok ? 'Thank you. We have your request and will call you.' : 'Your request was not sent. Please call ' . PHONE . '.') . '</p><p><a href="contact_us.html">Back</a></p>'; }
+    else { header('Content-Type: text/html; charset=utf-8'); echo '<p>' . ($ok ? 'Thank you. We have your request and will call you.' : 'Your request was not sent. Please call ' . biz('phone') . '.') . '</p><p><a href="contact_us.html">Back</a></p>'; }
     exit;
 }
 if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') reply(405, false);
@@ -47,6 +47,6 @@ if (is_dir($dir) || @mkdir($dir, 0700, true)) {
 $body = '';
 foreach ($row as $k => $v) $body .= "$k: $v\n";
 $host = preg_replace('/^www\./', '', preg_replace('/[^a-z0-9.\-]/', '', strtolower($_SERVER['SERVER_NAME'] ?? 'localhost')));   // this site's own domain
-$mailed = @mail(EMAIL, 'New pest control request', $body, ['From' => COMPANY . " website <no-reply@$host>", 'Content-Type' => 'text/plain; charset=utf-8']);
+$mailed = @mail(biz('email'), 'New pest control request', $body, ['From' => biz('company') . " website <no-reply@$host>", 'Content-Type' => 'text/plain; charset=utf-8']);
 if (!$saved && !$mailed) reply(500, false);
 reply(200, true);

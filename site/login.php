@@ -28,11 +28,14 @@ const SERVICES = ['Termite control', 'Cockroach control', 'Rats and mice', 'Bed 
 const KINDS = ['New service', 'Complaint', 'Annual contract (AMC)', 'Follow-up'];
 const KIND_TAG = ['New service' => ['new', 'New'], 'Complaint' => ['complaint', 'Complaint'], 'Annual contract (AMC)' => ['amc', 'AMC'], 'Follow-up' => ['follow', 'Follow-up']];
 const REPEAT = [0 => 'Does not repeat', 1 => 'Every month', 3 => 'Every 3 months', 4 => 'Every 4 months', 6 => 'Every 6 months', 12 => 'Every year'];
-const TEMPLATES = [
-    'Service reminder' => 'Hello {name}, this is ' . COMPANY . '. Your last {last_service} service was on {last_date}. Would you like us to book your next visit? Reply here or call ' . PHONE . '.',
-    'Monsoon check-up' => 'Hello {name}, the rainy season brings mosquitoes, termites and cockroaches. Book a check-up with ' . COMPANY . ': reply here or call ' . PHONE . '.',
-    'Thank you' => 'Hello {name}, thank you for choosing ' . COMPANY . '. If you have any pest problem, reply here or call ' . PHONE . '.',
-];
+function templates(): array {
+    $co = biz('company'); $ph = biz('phone');
+    return [
+        'Service reminder' => "Hello {name}, this is $co. Your last {last_service} service was on {last_date}. Would you like us to book your next visit? Reply here or call $ph.",
+        'Monsoon check-up' => "Hello {name}, the rainy season brings mosquitoes, termites and cockroaches. Book a check-up with $co: reply here or call $ph.",
+        'Thank you' => "Hello {name}, thank you for choosing $co. If you have any pest problem, reply here or call $ph.",
+    ];
+}
 
 $DIR = data_dir();
 $FILE = $DIR . '/dashboard.json';
@@ -72,7 +75,7 @@ function where(array $c): string { return trim($c['house'] . ', ' . $c['address'
 function wants_json(): bool { return str_contains($_SERVER['HTTP_ACCEPT'] ?? '', 'application/json'); }
 
 /* ================= saving and reading ================= */
-function blank(): array { return ['next' => 1, 'inv_next' => 1, 'clients' => [], 'visits' => [], 'hidden' => []]; }
+function blank(): array { return ['next' => 1, 'inv_seq' => [], 'clients' => [], 'visits' => [], 'hidden' => []]; }
 function load(): array {
     global $FILE;
     $d = is_file($FILE) ? json_decode((string)file_get_contents($FILE), true) : null;
@@ -129,21 +132,21 @@ function message(array $d, array $v): string {
     $c = $d['clients'][$v['client']];
     $rs = $v['amount'] !== '' ? ' of ' . money($v['amount']) : '';
     $date = nice_date($v['date']);
-    $co = COMPANY;
+    $co = biz('company'); $ph = biz('phone');
     $bill = !empty($v['invoice']) ? "\n\nYour invoice {$v['invoice']['no']}: " . invoice_link($v) : '';
     switch ($v['status']) {
         case 'planned':
-            return "Hello {$c['name']}, this is $co. Your {$v['service']} visit is planned for $date at " . where($c) . '. Our technician will call you before coming. To change the date, call ' . PHONE . '.';
+            return "Hello {$c['name']}, this is $co. Your {$v['service']} visit is planned for $date at " . where($c) . '. Our technician will call you before coming. To change the date, call ' . $ph . '.';
         case 'completed':
             $next = !empty($v['next_id']) && ($d['visits'][$v['next_id']]['status'] ?? '') === 'planned' ? ' Your next visit is planned for ' . nice_date($d['visits'][$v['next_id']]['date']) . '.' : '';
             return "Hello {$c['name']}, your {$v['service']} service was completed on $date. Please follow the safety advice our technician gave you.$next Thank you for choosing $co.";
         case 'pay_requested':
             $due = !empty($v['invoice']['due']) ? ' Please pay by ' . nice_date($v['invoice']['due']) . '.' : '';
-            return "Hello {$c['name']}, the payment$rs for your {$v['service']} service on $date is now due.$due " . PAY_NOTE . " Thank you, $co.$bill";
+            return "Hello {$c['name']}, the payment$rs for your {$v['service']} service on $date is now due.$due " . biz('pay_note') . " For any question, call $ph. Thank you, $co.$bill";
         case 'paid':
             return "Hello {$c['name']}, we have received your payment$rs for the {$v['service']} service on $date. Thank you for choosing $co.$bill";
         default:
-            return "Hello {$c['name']}, as you asked, your {$v['service']} visit on $date is cancelled." . (!empty($v['stopped']) ? ' Your repeat visits are stopped too.' : '') . ' To book again, reply here or call ' . PHONE . ". Thank you, $co.";
+            return "Hello {$c['name']}, as you asked, your {$v['service']} visit on $date is cancelled." . (!empty($v['stopped']) ? ' Your repeat visits are stopped too.' : '') . " To book again, reply here or call $ph. Thank you, $co.";
     }
 }
 // A group message with {name}, {last_service} and {last_date} filled in for one customer
@@ -273,6 +276,18 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     elseif (!$in) { if (wants_json()) { http_response_code(403); exit; } go(); }
     elseif ($do === 'logout') { session_destroy(); go(); }
 
+    // Business details (GST number, bank account, ...) and the next invoice number
+    elseif ($do === 'business') {
+        $vals = [];
+        foreach (BIZ_FIELDS as $k => $x) $vals[$k] = field($k, $k === 'terms' || $k === 'address' ? 300 : 120);
+        if ($vals['company'] === '') { flash('Please fill in the company name.'); go('view=business'); }
+        $vals['gstin'] = strtoupper($vals['gstin']); $vals['ifsc'] = strtoupper($vals['ifsc']);
+        if (!save_biz($vals)) { flash('Could not save. Please try again.'); go('view=business'); }
+        $next = (int)field('next_no', 6);
+        if ($next > 0) change(function (&$d) use ($next) { $d['inv_seq'][fy(date('Y-m-d'))] = $next; });
+        flash('Settings saved.'); go('view=business');
+    }
+
     // Change the password (needs the current one)
     elseif ($do === 'password') {
         $a = (string)($_POST['pass'] ?? ''); $b = (string)($_POST['pass2'] ?? '');
@@ -335,20 +350,29 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     elseif ($do === 'invoice') {
         $vid = field('vid', 12); $date = field('date', 10); $due = field('due', 10);
         $items = [];
-        foreach (array_slice((array)($_POST['desc'] ?? []), 0, 200, true) as $i => $desc) {
-            $desc = is_string($desc) ? trim(mb_substr($desc, 0, 120)) : '';
-            $amt = preg_replace('/[^0-9.]/', '', (string)(((array)($_POST['amt'] ?? []))[$i] ?? ''));
-            if ($desc !== '' || $amt !== '') $items[] = [$desc ?: 'Service', $amt === '' ? '0' : $amt];
+        $col = fn($k, $i) => is_string($x = ((array)($_POST[$k] ?? []))[$i] ?? '') ? trim($x) : '';
+        $num = fn($x) => preg_replace('/[^0-9.]/', '', $x);
+        foreach (array_keys(array_slice((array)($_POST['desc'] ?? []), 0, 200, true)) as $i) {
+            $desc = mb_substr($col('desc', $i), 0, 160); $price = $num($col('price', $i)); $qty = $num($col('qty', $i));
+            if ($desc === '' && $price === '') continue;
+            $items[] = ['d' => $desc ?: 'Service', 's' => mb_substr($col('sac', $i), 0, 12), 'q' => $qty === '' || (float)$qty <= 0 ? '1' : $qty, 'p' => $price === '' ? '0' : $price];
         }
         $problem = !$items ? 'Add at least one line with an amount.' : (!DateTime::createFromFormat('!Y-m-d', $date) ? 'Please choose the invoice date.'
             : (!DateTime::createFromFormat('!Y-m-d', $due) ? 'Please choose the due date.' : ($due < $date ? 'The due date cannot be before the invoice date.' : '')));
         if ($problem) { flash($problem); go('invoice=' . urlencode($vid) . (isset($_GET['changed']) ? '&changed=1' : '')); }
         $gst = (int)field('gst', 3); if (!in_array($gst, GST_RATES, true)) $gst = 0;
-        change(function (&$d) use ($vid, $date, $due, $items, $gst) {
+        $cgst = strtoupper(field('cgstin', 20)); $pos = field('pos', 40);
+        change(function (&$d) use ($vid, $date, $due, $items, $gst, $cgst, $pos) {
             if (!isset($d['visits'][$vid])) return;
             $v = &$d['visits'][$vid];
-            $inv = $v['invoice'] ?? ['no' => INVOICE_PREFIX . str_pad((string)$d['inv_next']++, 4, '0', STR_PAD_LEFT), 'key' => bin2hex(random_bytes(12))];
-            $v['invoice'] = ['date' => $date, 'due' => $due, 'items' => $items, 'gst' => $gst, 'note' => field('note', 300)] + $inv;
+            if (empty($v['invoice'])) {                                          // new invoice: next number in this financial year, e.g. 26-27/71
+                $fy = fy($date); $n = (int)($d['inv_seq'][$fy] ?? 1);
+                $d['inv_seq'][$fy] = $n + 1;
+                $v['invoice'] = ['no' => "$fy/$n", 'key' => bin2hex(random_bytes(12))];
+            }
+            $inv = $v['invoice'];
+            $v['invoice'] = ['date' => $date, 'due' => $due, 'items' => $items, 'gst' => $gst, 'pos' => $pos, 'note' => field('note', 300)] + $inv;
+            $d['clients'][$v['client']]['gstin'] = $cgst;                     // remembered for this customer's next invoice
             $v['amount'] = (string)invoice_totals($v['invoice'])['total'];      // the amount includes GST
             $v['log'][] = ['invoice', date('Y-m-d H:i'), $inv['no']];
             unset($v['sent'][$v['status']]);                // the customer has not seen this invoice yet
@@ -520,7 +544,7 @@ function visit_card(array $D, array $v, string $today, bool $showName = true): s
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<title>Dashboard · <?= e(COMPANY) ?></title>
+<title>Dashboard · <?= e(biz('company')) ?></title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='340 -10 860 430'%3E%3Cpath fill='%23f75d1f' d='M361 390 768 9l407 381h-80L768 95 441 390zM682 234h178v162H682z'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400..700&display=swap">
 <link rel="stylesheet" href="dash.css?v=<?= e(substr(md5_file(__DIR__ . '/dash.css') ?: '', 0, 8)) ?>">
@@ -528,7 +552,7 @@ function visit_card(array $D, array $v, string $today, bool $showName = true): s
 <body>
 <header class="bar">
   <a class="brand" href="login.php"><svg viewBox="340 -10 860 430" aria-hidden="true"><path fill="#f75d1f" d="M361 390 768 9l407 381h-80L768 95 441 390zM682 234h178v162H682z"/></svg><span>Maxcure<br><b>Dashboard</b></span></a>
-  <?php if ($in): ?><div class="who"><a class="site" href="?view=password">Password</a><form method="post"><?= hidden_fields('logout') ?><button class="btn ghost">Log out</button></form></div>
+  <?php if ($in): ?><div class="who"><a class="site" href="?view=business">Settings</a><form method="post"><?= hidden_fields('logout') ?><button class="btn ghost">Log out</button></form></div>
   <?php else: ?><a class="site" href="index.html">Back to website</a><?php endif ?>
 </header>
 <?php if ($in): $onCust = in_array($view, ['customers', 'send'], true) || isset($_GET['client']); ?>
@@ -565,12 +589,37 @@ function visit_card(array $D, array $v, string $today, bool $showName = true): s
 <?php elseif (!$in): /* ======================= LOGIN ======================= */ ?>
 <form class="card login" method="post">
   <h1>Dashboard login</h1>
-  <p class="soft">For <?= e(COMPANY) ?> staff.</p>
+  <p class="soft">For <?= e(biz('company')) ?> staff.</p>
   <?php if ($error): ?><p class="err"><?= e($error) ?></p><?php endif ?>
   <?= hidden_fields('login') ?>
   <label>Username<input name="user" autocomplete="username" required autofocus></label>
   <label>Password<input name="pass" type="password" autocomplete="current-password" required></label>
   <button class="btn main wide">Log in</button>
+</form>
+
+<?php elseif ($view === 'business'): /* ======================= BUSINESS DETAILS ======================= */
+  $fyNow = fy($today); $nextNo = (int)($D['inv_seq'][$fyNow] ?? 1); ?>
+<form class="card" method="post" action="?view=business">
+  <h1>Settings</h1>
+  <p class="soft">Your business details go on every invoice. They are saved privately on your hosting, not on the website or in GitHub. <a href="?view=password">Change your password</a></p>
+  <?= hidden_fields('business') ?>
+  <fieldset><legend>Company</legend><div class="grid">
+    <?php foreach (['company', 'phone', 'email', 'state', 'gstin', 'sac'] as $k): [$lab, , $help] = BIZ_FIELDS[$k]; ?>
+    <label><?= e($lab) ?><input name="<?= $k ?>" value="<?= e(biz($k)) ?>"<?= $k === 'company' ? ' required' : '' ?>><?php if ($help): ?><small><?= e($help) ?></small><?php endif ?></label>
+    <?php endforeach ?>
+  </div>
+  <label><?= e(BIZ_FIELDS['address'][0]) ?><input name="address" value="<?= e(biz('address')) ?>"></label></fieldset>
+  <fieldset><legend>Pay to (printed on the invoice)</legend><div class="grid">
+    <?php foreach (['bank', 'account', 'ifsc', 'holder', 'upi'] as $k): [$lab, , $help] = BIZ_FIELDS[$k]; ?>
+    <label><?= e($lab) ?><input name="<?= $k ?>" value="<?= e(biz($k)) ?>"><?php if ($help): ?><small><?= e($help) ?></small><?php endif ?></label>
+    <?php endforeach ?>
+  </div></fieldset>
+  <fieldset><legend>Invoices and messages</legend>
+    <label class="short">Next invoice number (<?= e($fyNow) ?>)<input name="next_no" inputmode="numeric" value="<?= $nextNo ?>"><small>The next invoice will be <b><?= e($fyNow) ?>/<?= $nextNo ?></b>. Numbers start again at 1 each April.</small></label>
+    <label><?= e(BIZ_FIELDS['terms'][0]) ?><input name="terms" value="<?= e(biz('terms')) ?>"><small><?= e(BIZ_FIELDS['terms'][2]) ?></small></label>
+    <label><?= e(BIZ_FIELDS['pay_note'][0]) ?><input name="pay_note" value="<?= e(biz('pay_note')) ?>"></label>
+  </fieldset>
+  <div class="row"><button class="btn main">Save settings</button><a class="btn plain" href="login.php">Back</a></div>
 </form>
 
 <?php elseif ($view === 'password'): /* ======================= CHANGE PASSWORD ======================= */ ?>
@@ -624,9 +673,10 @@ w.addEventListener('click',()=>{
 
 <?php elseif (isset($_GET['invoice'], $D['visits'][$_GET['invoice']])): /* ======================= INVOICE ======================= */
   $v = $D['visits'][$_GET['invoice']]; $c = $D['clients'][$v['client']]; $inv = $v['invoice'] ?? null;
-  $items = $inv['items'] ?? [[$v['service'] . ' (' . (KIND_TAG[$v['kind']][1] ?? $v['kind']) . ') on ' . nice_date($v['date']), $v['amount']]];
-  while (count($items) < 2) $items[] = ['', ''];
-  $gst = (int)($inv['gst'] ?? (GSTIN !== '' ? 18 : 0)); ?>
+  $lines = $inv ? inv_lines($inv) : [['d' => $v['service'] . ' (' . (KIND_TAG[$v['kind']][1] ?? $v['kind']) . ') on ' . nice_date($v['date']), 's' => biz('sac'), 'q' => 1, 'p' => $v['amount'], 'a' => 0]];
+  $lines[] = ['d' => '', 's' => biz('sac'), 'q' => '', 'p' => '', 'a' => 0];
+  $gst = (int)($inv['gst'] ?? (biz('gstin') !== '' ? 18 : 0));
+  $num = fn($x) => $x === '' ? '' : rtrim(rtrim(number_format((float)$x, 2, '.', ''), '0'), '.'); ?>
 <?php if (isset($_GET['changed'])): ?>
 <div class="status-now <?= e($v['status']) ?>"><span class="soft"><?= e($c['name']) ?> · <?= e($v['service']) ?> · <?= e(nice_date($v['date'])) ?></span><h1>Status changed to <?= e(STATUS[$v['status']]) ?></h1></div>
 <?php endif ?>
@@ -635,20 +685,25 @@ w.addEventListener('click',()=>{
   <p class="soft">Change anything you need, then save. Next, you can send it to <?= e($c['name']) ?> on WhatsApp.</p>
   <?= hidden_fields('invoice', ['vid' => $v['id']]) ?>
   <div class="bill-to"><span class="soft">Bill to</span><b><?= e($c['name']) ?></b><span><?= e(where($c)) ?> · <?= e($c['phone']) ?></span></div>
-  <div class="grid two-dates">
+  <div class="grid">
+    <label>Customer's GSTIN<input name="cgstin" value="<?= e($c['gstin'] ?? '') ?>" placeholder="Only for businesses"><small>Optional. Kept for this customer's next invoices.</small></label>
+    <label>Place of supply<input name="pos" value="<?= e($inv['pos'] ?? biz('state')) ?>"></label>
     <label>Invoice date<input type="date" name="date" id="idate" value="<?= e($inv['date'] ?? $today) ?>" required></label>
-    <label>Due date (pay by)<input type="date" name="due" id="idue" value="<?= e($inv['due'] ?? date('Y-m-d', strtotime(($inv['date'] ?? $today) . ' +7 days'))) ?>" required><small>Set to 7 days after the invoice date. Change it if you like.</small></label>
+    <label>Due date (pay by)<input type="date" name="due" id="idue" value="<?= e($inv['due'] ?? date('Y-m-d', strtotime(($inv['date'] ?? $today) . ' +7 days'))) ?>" required><small>7 days after the invoice date. Change it if you like.</small></label>
   </div>
   <datalist id="svc-list"><?php foreach (SERVICES as $sv): ?><option value="<?= e($sv) ?>"><?php endforeach ?></datalist>
-  <table class="lines">
-    <colgroup><col><col class="amt"></colgroup>
-    <thead><tr><th>What for</th><th>Amount (Rs.)</th></tr></thead>
-    <tbody id="rows">
-    <?php foreach ($items as [$d1, $a1]): ?>
-    <tr><td><input name="desc[]" list="svc-list" value="<?= e($d1) ?>" placeholder="Pick a service or type" aria-label="What for"></td><td><input name="amt[]" inputmode="decimal" value="<?= e($a1) ?>" aria-label="Amount"></td></tr>
+  <div class="items" id="rows">
+    <div class="item head" aria-hidden="true"><span>Item</span><span>HSN/SAC</span><span>Qty</span><span>Price/unit (Rs.)</span><span>Amount</span></div>
+    <?php foreach ($lines as $l): ?>
+    <div class="item">
+      <label class="f d"><span>Item</span><input name="desc[]" list="svc-list" value="<?= e($l['d']) ?>" placeholder="Pick a service or type"></label>
+      <label class="f"><span>HSN/SAC</span><input name="sac[]" value="<?= e($l['s']) ?>"></label>
+      <label class="f"><span>Qty</span><input name="qty[]" inputmode="decimal" value="<?= e($num($l['q'])) ?>" placeholder="1"></label>
+      <label class="f"><span>Price/unit</span><input name="price[]" inputmode="decimal" value="<?= e($num($l['p'])) ?>" placeholder="0"></label>
+      <output class="amt">Rs. 0</output>
+    </div>
     <?php endforeach ?>
-    </tbody>
-  </table>
+  </div>
   <p><button type="button" class="btn plain" id="addrow">+ Add another line</button></p>
   <table class="lines totals">
     <colgroup><col><col class="amt"></colgroup>
@@ -658,16 +713,16 @@ w.addEventListener('click',()=>{
       <tr><th>Total</th><th id="total"></th></tr>
     </tfoot>
   </table>
-  <?php if (GSTIN === ''): ?><p class="soft small">To charge GST, first add your GST number to business.php, so it shows on the invoice.</p><?php endif ?>
-  <label>Note on the invoice<input name="note" value="<?= e($inv['note'] ?? PAY_NOTE) ?>"></label>
+  <?php if (biz('gstin') === ''): ?><p class="soft small">To charge GST, first add your GST number under <a href="?view=business">Settings</a>, so it shows on the invoice.</p><?php endif ?>
+  <label>Note on the invoice (optional)<input name="note" value="<?= e($inv['note'] ?? '') ?>" placeholder="For example: Rodent control for the month of November"></label>
   <div class="row"><button class="btn main"><?= $inv ? 'Save invoice' : 'Save invoice and continue' ?> →</button><?php if ($inv): ?><a class="btn plain" target="_blank" rel="noopener" href="<?= e(invoice_link($v)) ?>">View as customer sees it</a><?php endif ?><a class="btn plain" href="?msg=<?= e($v['id']) ?>">Skip</a></div>
 </form>
 <script>
-const rs=n=>'Rs. '+n.toLocaleString('en-IN',{maximumFractionDigits:2}),gst=document.getElementById('gst');
-const sum=()=>{let t=0;document.querySelectorAll('input[name="amt[]"]').forEach(i=>t+=parseFloat(i.value)||0);const x=Math.round(t*(+gst.value))/100;
-  document.getElementById('subtotal').textContent=rs(t);document.getElementById('tax').textContent=rs(x);document.getElementById('total').textContent=rs(t+x)};
-document.getElementById('rows').addEventListener('input',sum);gst.addEventListener('change',sum);sum();
-document.getElementById('addrow').addEventListener('click',()=>{const r=document.querySelector('#rows tr').cloneNode(true);r.querySelectorAll('input').forEach(i=>i.value='');document.getElementById('rows').append(r);r.querySelector('input').focus()});
+const rs=n=>'Rs. '+n.toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2}),gst=document.getElementById('gst'),rows=document.getElementById('rows');
+const sum=()=>{let t=0;rows.querySelectorAll('.item:not(.head)').forEach(r=>{const q=r.querySelector('[name="qty[]"]').value,p=parseFloat(r.querySelector('[name="price[]"]').value)||0,a=Math.round((q===''?1:parseFloat(q)||0)*p*100)/100;t+=a;r.querySelector('.amt').textContent=rs(a)});
+  const x=Math.round(t*(+gst.value))/100;document.getElementById('subtotal').textContent=rs(t);document.getElementById('tax').textContent=rs(x);document.getElementById('total').textContent=rs(t+x)};
+rows.addEventListener('input',sum);gst.addEventListener('change',sum);sum();
+document.getElementById('addrow').addEventListener('click',()=>{const r=rows.querySelector('.item:last-child').cloneNode(true);r.querySelectorAll('input').forEach(i=>{if(i.name!=='sac[]')i.value=''});rows.append(r);sum();r.querySelector('input').focus()});
 const idate=document.getElementById('idate'),idue=document.getElementById('idue');let dueTouched=<?= $inv ? 'true' : 'false' ?>;
 idue.addEventListener('input',()=>dueTouched=true);
 idate.addEventListener('change',()=>{if(dueTouched||!idate.value)return;const d=new Date(idate.value+'T12:00');d.setDate(d.getDate()+7);idue.value=d.toISOString().slice(0,10)});
@@ -833,7 +888,7 @@ idate.addEventListener('change',()=>{if(dueTouched||!idate.value)return;const d=
   <?php if ($rows): ?>
   <section class="card">
     <h2>Message for the ticked customers</h2>
-    <label>Start from<select id="tpl"><option value="">Choose a ready message</option><?php foreach (TEMPLATES as $k => $t): ?><option value="<?= e($t) ?>"><?= e($k) ?></option><?php endforeach ?></select></label>
+    <label>Start from<select id="tpl"><option value="">Choose a ready message</option><?php foreach (templates() as $k => $t): ?><option value="<?= e($t) ?>"><?= e($k) ?></option><?php endforeach ?></select></label>
     <label>Message<textarea name="text" id="gtext" rows="5" placeholder="Hello {name}, ..."></textarea>
     <small>{name} becomes each customer's name. {last_service} and {last_date} become their last service and its date.</small></label>
     <div class="row"><button class="btn main">Next: send one by one →</button></div>
