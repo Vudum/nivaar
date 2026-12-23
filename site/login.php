@@ -709,9 +709,9 @@ w.addEventListener('click',()=>{
     <colgroup><col><col class="amt"></colgroup>
     <tfoot>
       <tr class="subt"><td>Subtotal</td><td id="subtotal"></td></tr>
-      <tr class="subt"><td><label class="gst">GST rate <select name="gst" id="gst"><?php foreach (GST_RATES as $r): ?><option value="<?= $r ?>"<?= $r === $gst ? ' selected' : '' ?>><?= $r ? $r . '%' : 'No GST' ?></option><?php endforeach ?></select></label></td><td></td></tr>
-      <tr class="subt split"><td>SGST @ <span class="half"></span></td><td id="sgst"></td></tr>
+      <tr class="subt"><td><label class="gst">Tax <select name="gst" id="gst"><?php foreach (GST_RATES as $r): ?><option value="<?= $r ?>"<?= $r === $gst ? ' selected' : '' ?>><?= $r ? 'CGST ' . ($r / 2) . '% + SGST ' . ($r / 2) . '%' : 'No GST' ?></option><?php endforeach ?></select></label></td><td></td></tr>
       <tr class="subt split"><td>CGST @ <span class="half"></span></td><td id="cgst"></td></tr>
+      <tr class="subt split"><td>SGST @ <span class="half"></span></td><td id="sgst"></td></tr>
       <tr><th>Total</th><th id="total"></th></tr>
     </tfoot>
   </table>

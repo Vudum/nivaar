@@ -161,8 +161,8 @@ tr.tot td{font-weight:700;border-bottom:2px solid #8d8a83;border-top:2px solid #
       <div class="sums">
         <p><span>Sub Total</span><span><?= e(inr($t['sub'])) ?></span></p>
         <?php if ($gst): ?>
-        <p><span>SGST@<?= e(pct($t['rate'] / 2)) ?></span><span><?= e(inr($t['tax'] / 2)) ?></span></p>
         <p><span>CGST@<?= e(pct($t['rate'] / 2)) ?></span><span><?= e(inr($t['tax'] / 2)) ?></span></p>
+        <p><span>SGST@<?= e(pct($t['rate'] / 2)) ?></span><span><?= e(inr($t['tax'] / 2)) ?></span></p>
         <?php endif ?>
         <p class="grand"><span>Total</span><span><?= e(inr($t['total'])) ?></span></p>
         <?php if ($paid): ?><p><span>Received</span><span><?= e(inr($t['total'])) ?></span></p><p><b>Balance</b><b><?= e(inr(0)) ?></b></p><?php endif ?>
