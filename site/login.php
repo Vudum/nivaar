@@ -730,7 +730,8 @@ w.addEventListener('click',()=>{
       <tr><th>Total</th><th id="total"></th></tr>
     </tfoot>
   </table>
-  <?php if (biz('account') === '' && biz('upi') === ''): ?><p class="soft small">The invoice has no <b>Pay To</b> bank details yet. Add them under <a href="?view=business">Settings</a>.</p><?php endif ?>
+  <?php $miss = array_filter(['<b>Pay To</b> bank details' => biz('account') === '' && biz('upi') === '', 'a <b>stamp</b>' => stamp_file() === '']); if ($miss): ?>
+  <p class="soft small">The invoice has no <?= implode(' and no ', array_keys($miss)) ?> yet. Add <?= count($miss) > 1 ? 'them' : 'it' ?> under <a href="?view=business">Settings</a>.</p><?php endif ?>
   <?php if (biz('gstin') === ''): ?><p class="soft small">To charge GST, first add your GST number under <a href="?view=business">Settings</a>, so it shows on the invoice.</p><?php endif ?>
   <label>Note on the invoice (optional)<input name="note" value="<?= e($inv['note'] ?? '') ?>" placeholder="For example: Rodent control for the month of November"></label>
   <div class="row"><button class="btn main"><?= $inv ? 'Save invoice' : 'Save invoice and continue' ?> →</button><?php if ($inv): ?><a class="btn plain" target="_blank" rel="noopener" href="<?= e(invoice_link($v)) ?>">View as customer sees it</a><?php endif ?><a class="btn plain" href="?msg=<?= e($v['id']) ?>">Skip</a></div>
