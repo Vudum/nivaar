@@ -709,7 +709,9 @@ w.addEventListener('click',()=>{
     <colgroup><col><col class="amt"></colgroup>
     <tfoot>
       <tr class="subt"><td>Subtotal</td><td id="subtotal"></td></tr>
-      <tr class="subt"><td><label class="gst">GST <select name="gst" id="gst"><?php foreach (GST_RATES as $r): ?><option value="<?= $r ?>"<?= $r === $gst ? ' selected' : '' ?>><?= $r ? $r . '%' : 'No GST' ?></option><?php endforeach ?></select></label></td><td id="tax"></td></tr>
+      <tr class="subt"><td><label class="gst">GST rate <select name="gst" id="gst"><?php foreach (GST_RATES as $r): ?><option value="<?= $r ?>"<?= $r === $gst ? ' selected' : '' ?>><?= $r ? $r . '%' : 'No GST' ?></option><?php endforeach ?></select></label></td><td></td></tr>
+      <tr class="subt split"><td>SGST @ <span class="half"></span></td><td id="sgst"></td></tr>
+      <tr class="subt split"><td>CGST @ <span class="half"></span></td><td id="cgst"></td></tr>
       <tr><th>Total</th><th id="total"></th></tr>
     </tfoot>
   </table>
@@ -720,7 +722,9 @@ w.addEventListener('click',()=>{
 <script>
 const rs=n=>'Rs. '+n.toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2}),gst=document.getElementById('gst'),rows=document.getElementById('rows');
 const sum=()=>{let t=0;rows.querySelectorAll('.item:not(.head)').forEach(r=>{const q=r.querySelector('[name="qty[]"]').value,p=parseFloat(r.querySelector('[name="price[]"]').value)||0,a=Math.round((q===''?1:parseFloat(q)||0)*p*100)/100;t+=a;r.querySelector('.amt').textContent=rs(a)});
-  const x=Math.round(t*(+gst.value))/100;document.getElementById('subtotal').textContent=rs(t);document.getElementById('tax').textContent=rs(x);document.getElementById('total').textContent=rs(t+x)};
+  const r=+gst.value,x=Math.round(t*r)/100;document.getElementById('subtotal').textContent=rs(t);
+  document.querySelectorAll('.half').forEach(h=>h.textContent=(r/2)+'%');document.getElementById('sgst').textContent=document.getElementById('cgst').textContent=rs(x/2);
+  document.querySelectorAll('tr.split').forEach(tr=>tr.hidden=!r);document.getElementById('total').textContent=rs(t+x)};
 rows.addEventListener('input',sum);gst.addEventListener('change',sum);sum();
 document.getElementById('addrow').addEventListener('click',()=>{const r=rows.querySelector('.item:last-child').cloneNode(true);r.querySelectorAll('input').forEach(i=>{if(i.name!=='sac[]')i.value=''});rows.append(r);sum();r.querySelector('input').focus()});
 const idate=document.getElementById('idate'),idue=document.getElementById('idue');let dueTouched=<?= $inv ? 'true' : 'false' ?>;
