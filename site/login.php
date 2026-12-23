@@ -283,6 +283,16 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         if ($vals['company'] === '') { flash('Please fill in the company name.'); go('view=business'); }
         $vals['gstin'] = strtoupper($vals['gstin']); $vals['ifsc'] = strtoupper($vals['ifsc']);
         if (!save_biz($vals)) { flash('Could not save. Please try again.'); go('view=business'); }
+        // Stamp and signature image: PNG or JPG, up to 2 MB
+        if (($_POST['stamp_remove'] ?? '') === 'yes' && ($old = stamp_file()) !== '') @unlink($old);
+        $up = $_FILES['stamp'] ?? null;
+        if (is_array($up) && ($up['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE) {
+            $info = $up['error'] === UPLOAD_ERR_OK && $up['size'] <= 2_000_000 ? @getimagesize($up['tmp_name']) : false;
+            $ext = $info ? ([IMAGETYPE_PNG => 'png', IMAGETYPE_JPEG => 'jpg'][$info[2]] ?? '') : '';
+            if ($ext === '') { flash('Settings saved, but the stamp was not: please choose a PNG or JPG picture under 2 MB.'); go('view=business'); }
+            if (($old = stamp_file()) !== '') @unlink($old);
+            @move_uploaded_file($up['tmp_name'], $DIR . "/stamp.$ext"); @chmod($DIR . "/stamp.$ext", 0600);
+        }
         $next = (int)field('next_no', 6);
         if ($next > 0) change(function (&$d) use ($next) { $d['inv_seq'][fy(date('Y-m-d'))] = $next; });
         flash('Settings saved.'); go('view=business');
@@ -599,7 +609,7 @@ function visit_card(array $D, array $v, string $today, bool $showName = true): s
 
 <?php elseif ($view === 'business'): /* ======================= BUSINESS DETAILS ======================= */
   $fyNow = fy($today); $nextNo = (int)($D['inv_seq'][$fyNow] ?? 1); ?>
-<form class="card" method="post" action="?view=business">
+<form class="card" method="post" action="?view=business" enctype="multipart/form-data">
   <h1>Settings</h1>
   <p class="soft">Your business details go on every invoice. They are saved privately on your hosting, not on the website or in GitHub. <a href="?view=password">Change your password</a></p>
   <?= hidden_fields('business') ?>
@@ -614,6 +624,11 @@ function visit_card(array $D, array $v, string $today, bool $showName = true): s
     <label><?= e($lab) ?><input name="<?= $k ?>" value="<?= e(biz($k)) ?>"><?php if ($help): ?><small><?= e($help) ?></small><?php endif ?></label>
     <?php endforeach ?>
   </div></fieldset>
+  <fieldset><legend>Stamp and signature</legend>
+    <?php if (($st = stamp_data_uri()) !== ''): ?><p><img class="stamp-prev" src="<?= e($st) ?>" alt="Your stamp"></p>
+    <label class="tick"><input type="checkbox" name="stamp_remove" value="yes"> Remove this stamp</label><?php endif ?>
+    <label><?= $st ? 'Replace with another picture' : 'Upload a picture of your stamp and signature' ?><input type="file" name="stamp" accept="image/png,image/jpeg"><small>PNG or JPG. It is printed above "Authorized Signatory" on every invoice.</small></label>
+  </fieldset>
   <fieldset><legend>Invoices and messages</legend>
     <label class="short">Next invoice number (<?= e($fyNow) ?>)<input name="next_no" inputmode="numeric" value="<?= $nextNo ?>"><small>The next invoice will be <b><?= e($fyNow) ?>/<?= $nextNo ?></b>. Numbers start again at 1 each April.</small></label>
     <label><?= e(BIZ_FIELDS['terms'][0]) ?><input name="terms" value="<?= e(biz('terms')) ?>"><small><?= e(BIZ_FIELDS['terms'][2]) ?></small></label>
@@ -715,6 +730,7 @@ w.addEventListener('click',()=>{
       <tr><th>Total</th><th id="total"></th></tr>
     </tfoot>
   </table>
+  <?php if (biz('account') === '' && biz('upi') === ''): ?><p class="soft small">The invoice has no <b>Pay To</b> bank details yet. Add them under <a href="?view=business">Settings</a>.</p><?php endif ?>
   <?php if (biz('gstin') === ''): ?><p class="soft small">To charge GST, first add your GST number under <a href="?view=business">Settings</a>, so it shows on the invoice.</p><?php endif ?>
   <label>Note on the invoice (optional)<input name="note" value="<?= e($inv['note'] ?? '') ?>" placeholder="For example: Rodent control for the month of November"></label>
   <div class="row"><button class="btn main"><?= $inv ? 'Save invoice' : 'Save invoice and continue' ?> →</button><?php if ($inv): ?><a class="btn plain" target="_blank" rel="noopener" href="<?= e(invoice_link($v)) ?>">View as customer sees it</a><?php endif ?><a class="btn plain" href="?msg=<?= e($v['id']) ?>">Skip</a></div>

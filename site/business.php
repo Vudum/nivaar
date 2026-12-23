@@ -48,6 +48,17 @@ function save_biz(array $vals): bool {
     return @rename($f . '.tmp', $f);
 }
 
+// Stamp and signature image, uploaded in Settings and kept privately (never in GitHub)
+function stamp_file(): string {
+    foreach (['png', 'jpg'] as $x) if (is_file($f = data_dir() . "/stamp.$x")) return $f;
+    return '';
+}
+function stamp_data_uri(): string {
+    $f = stamp_file();
+    if ($f === '') return '';
+    return 'data:image/' . (str_ends_with($f, '.png') ? 'png' : 'jpeg') . ';base64,' . base64_encode((string)file_get_contents($f));
+}
+
 /* ================= invoices ================= */
 // Financial year of a date, as on the invoice number: 2026-12-02 -> 26-27
 function fy(string $date): string {

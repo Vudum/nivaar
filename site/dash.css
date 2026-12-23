@@ -139,3 +139,4 @@ label.short{max-width:220px}
 .item.head{font-size:13px;color:var(--soft);font-weight:600}.item.head span:last-child{text-align:right;padding-right:6px}
 @media(max-width:700px){.item{grid-template-columns:1fr 1fr 1fr;padding-bottom:10px;border-bottom:1px solid var(--line)}.item .f.d{grid-column:1/-1}.item .f span{display:block;font-size:12px;color:var(--soft)}.lines col.amt{width:130px}.item .amt{grid-column:1/-1}.item.head{display:none}
  .item input[name="sac[]"]::placeholder{color:#999}}
+.stamp-prev{max-width:200px;max-height:120px;background:#fff;border:1px solid var(--line);border-radius:10px;padding:6px}

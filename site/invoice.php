@@ -1,7 +1,7 @@
 <?php
 // The invoice a customer opens from the link in their WhatsApp message.
 // Each invoice has a long random key in its link, so only people with the link can see it.
-// Layout follows the business's usual tax invoice.
+// Content follows the business's usual tax invoice; the look matches the website.
 declare(strict_types=1);
 date_default_timezone_set('Asia/Kolkata');
 require __DIR__ . '/business.php';
@@ -32,6 +32,7 @@ $gst = $t['rate'] > 0;
 $paid = $v && $v['status'] === 'paid';
 $co = biz('company');
 $phoneDigits = preg_replace('/\D/', '', biz('phone'));
+$hasBank = biz('account') !== '' || biz('upi') !== '';
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -45,116 +46,161 @@ $phoneDigits = preg_replace('/\D/', '', biz('phone'));
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400..800&display=swap">
 <style>
 *{box-sizing:border-box;margin:0}
-:root{--ink:#16150f;--soft:#5f5d57;--line:#dcdad4;--accent:#e0521a;--tint:#fff2eb}
-body{background:#ecebe7;color:var(--ink);font:15px/1.45 "Schibsted Grotesk",system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-.paper{max-width:820px;margin:26px auto 16px;background:#fff;padding:clamp(20px,4.5vw,44px);border-radius:6px;box-shadow:0 1px 2px rgba(0,0,0,.05),0 16px 44px -18px rgba(0,0,0,.25)}
-.co{display:flex;justify-content:space-between;gap:16px;align-items:flex-start;padding-bottom:14px;border-bottom:2px solid var(--accent)}
-.co h1{font-size:clamp(21px,3.4vw,27px);font-weight:800;text-transform:uppercase;letter-spacing:.01em;line-height:1.15;margin-bottom:4px}
-.co p{font-size:14px;line-height:1.6}
-.co svg{width:64px;flex-shrink:0;margin-top:4px}
-.title{text-align:center;color:var(--accent);font-size:clamp(22px,3.4vw,27px);font-weight:700;margin:14px 0 18px}
-.parties{display:flex;justify-content:space-between;gap:20px 32px;flex-wrap:wrap}
-.parties h2{font-size:15px;font-weight:700;margin-bottom:6px}
-.parties p{line-height:1.7}.parties b{font-weight:700}
-.details{text-align:right}
-.badge{display:inline-block;margin-top:6px;padding:3px 12px;border-radius:99px;font-weight:700;font-size:13px;background:var(--tint);color:#a63a0e}
-.badge.paid{background:#e3f5ea;color:#17703c}
-table{width:100%;border-collapse:collapse;margin:22px 0 0}
-th{background:var(--accent);color:#fff;font-weight:700;text-align:left;padding:9px 10px;font-size:14.5px}
-td{padding:10px;vertical-align:top;border-bottom:1px solid var(--line)}
+:root{--ink:#111110;--soft:#67655f;--line:#e6e4df;--orange:#f75d1f;--deep:#b4400b;--green:#1f8a4c;--pale:#f6f5f2}
+body{background:#ecebe7;color:var(--ink);font:15px/1.5 "Schibsted Grotesk",system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.paper{max-width:840px;margin:28px auto 18px;background:#fff;border-radius:20px;overflow:hidden;box-shadow:0 1px 2px rgba(0,0,0,.05),0 18px 50px -20px rgba(0,0,0,.25)}
+.pad{padding-left:clamp(18px,4.5vw,44px);padding-right:clamp(18px,4.5vw,44px)}
+
+/* dark header: company on the left, Tax Invoice and number on the right */
+.band{background:var(--ink);color:#fff;padding-top:clamp(22px,4vw,34px);padding-bottom:clamp(20px,3.6vw,30px);display:flex;justify-content:space-between;gap:18px 24px;flex-wrap:wrap;position:relative;overflow:hidden}
+.band::after{content:"";position:absolute;right:-70px;top:-70px;width:240px;height:240px;border-radius:50%;background:radial-gradient(circle,rgba(247,93,31,.35),transparent 70%)}
+.co{display:flex;gap:14px;align-items:flex-start;position:relative;z-index:1;flex:1 1 360px}
+.co svg{width:50px;flex-shrink:0;margin-top:3px}
+.co h1{font-size:clamp(20px,3vw,25px);font-weight:800;letter-spacing:.01em;text-transform:uppercase;line-height:1.15}
+.co p{font-size:13px;color:#c9c7c1;line-height:1.65;margin-top:6px}.co p b{color:#fff;font-weight:600}
+.title{text-align:right;position:relative;z-index:1;flex:0 0 auto}
+.title small{display:block;font-size:12px;font-weight:700;letter-spacing:.2em;text-transform:uppercase;color:var(--orange)}
+.title strong{display:block;font-size:clamp(24px,4vw,32px);font-weight:800;letter-spacing:-.01em;line-height:1.15}
+.title span{font-size:13px;color:#c9c7c1}
+
+/* Bill To and Invoice Details */
+.parties{display:grid;grid-template-columns:1.2fr 1fr;gap:14px;padding-top:26px}
+.box{background:var(--pale);border-radius:14px;padding:16px 18px}
+.lbl{display:block;font-size:11.5px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--soft);margin-bottom:6px}
+.box b.name{font-size:17px;display:block}
+.box p{line-height:1.7;font-size:14.5px}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:3px 14px;font-size:14.5px}.kv dt{color:var(--soft)}.kv dd{margin:0;font-weight:600;text-align:right}
+
+/* amount due / paid */
+.due{margin-top:14px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:16px 20px;border-radius:14px;background:linear-gradient(120deg,#fff3ec,#ffe6d9);border:1px solid #ffd2bd}
+.due .lbl{color:var(--deep);margin:0}.due strong{display:block;font-size:clamp(26px,4.6vw,34px);font-weight:800;color:var(--deep);line-height:1.1}
+.due em{font-style:normal;font-weight:700;font-size:14px;background:#fff;color:var(--deep);padding:6px 14px;border-radius:99px;border:1px solid #ffd2bd}
+.due.paid{background:linear-gradient(120deg,#effaf3,#dcf3e5);border-color:#bfe6cd}.due.paid .lbl,.due.paid strong,.due.paid em{color:var(--green)}.due.paid em{border-color:#bfe6cd}
+
+/* items */
+table{width:100%;border-collapse:collapse;margin-top:24px}
+th{font-size:11.5px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--soft);text-align:left;padding:10px;border-bottom:2px solid var(--ink)}
+td{padding:13px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+tbody tr:nth-child(even) td{background:#fbfaf8}
 td.n,th.n{text-align:right;white-space:nowrap}
 td.item{font-weight:700}
-tr.tot td{font-weight:700;border-bottom:2px solid #8d8a83;border-top:2px solid #8d8a83}
-.below{display:grid;grid-template-columns:1fr 1fr;gap:22px 44px;margin-top:18px}
-.below h3{font-size:15px;font-weight:700;margin:0 0 4px}
-.below .blk{margin-bottom:16px}.below .blk p{line-height:1.7}
-.sums p{display:flex;justify-content:space-between;padding:4px 6px}
-.sums .grand{background:var(--accent);color:#fff;font-weight:700;padding:6px;margin-top:4px}
-.sign{text-align:center;margin-top:28px}.sign .space{height:66px}.sign b{display:block}
-.tools{max-width:820px;margin:0 auto 34px;display:flex;gap:10px;justify-content:center;flex-wrap:wrap;padding:0 16px}
+td.num{color:var(--soft);width:34px}
+td small{display:block;color:var(--soft);font-size:12.5px}
+tr.tot td{font-weight:800;background:#fff!important;border-bottom:2px solid var(--ink)}
+
+/* words, terms, pay to | totals, stamp */
+.below{display:grid;grid-template-columns:1.15fr 1fr;gap:20px 40px;padding-top:22px;padding-bottom:28px}
+.blk{margin-bottom:16px}.blk p{line-height:1.65}
+.words{font-weight:600}
+.pay{background:var(--pale);border-radius:14px;padding:14px 16px}
+.pay .kv{font-size:14px}.pay .kv dd{text-align:left}
+.sums p{display:flex;justify-content:space-between;gap:16px;padding:6px 4px;border-bottom:1px solid var(--line)}
+.sums .grand{border:0;margin-top:8px;padding:12px 16px;border-radius:12px;background:var(--orange);color:#fff;font-weight:800;font-size:18px}
+.sums .bal{font-weight:700}
+.sign{text-align:center;margin-top:20px}
+.sign img{display:block;margin:4px auto;max-width:180px;max-height:110px}
+.sign .space{height:70px}
+.sign b{display:block;border-top:1px solid #bdbab3;padding-top:6px;margin:0 auto;max-width:220px}
+.foot{background:var(--pale);border-top:1px solid var(--line);padding-top:12px;padding-bottom:12px;text-align:center;font-size:13px;color:var(--soft)}
+
+.tools{max-width:840px;margin:0 auto 34px;display:flex;gap:10px;justify-content:center;flex-wrap:wrap;padding:0 16px}
 .tools a,.tools button{font:inherit;font-weight:700;font-size:15px;border:0;border-radius:99px;padding:12px 22px;cursor:pointer;text-decoration:none;background:var(--ink);color:#fff;display:inline-flex;gap:8px;align-items:center}
 .tools a{background:#25d366;color:#06301a}.tools svg{width:18px}
 .miss{max-width:520px;margin:90px auto;text-align:center;padding:0 20px}.miss h1{font-size:28px;margin-bottom:10px}
+
 @media(max-width:640px){
- .paper{margin:10px 8px;border-radius:10px}.co svg{width:44px}
- .details{text-align:left}
- .below{grid-template-columns:1fr}
+ .paper{margin:10px 8px;border-radius:16px}
+ .title{text-align:left}
+ .parties,.below{grid-template-columns:1fr}
  thead{display:none}
- tbody tr{display:grid;grid-template-columns:1fr auto;gap:2px 12px;padding:10px 0;border-bottom:1px solid var(--line)}
+ tbody tr{display:grid;grid-template-columns:1fr auto;gap:2px 12px;padding:12px 0;border-bottom:1px solid var(--line)}
+ tbody tr:nth-child(even) td{background:none}
  tbody td{border:0;padding:0}
- tbody td:first-child{display:none}
+ td.num{display:none}
  tbody td.item{grid-column:1/-1}
  tbody td[data-l]{font-size:13.5px;color:var(--soft);text-align:left}
  tbody td[data-l]::before{content:attr(data-l) ": "}
- tbody td[data-l] br{display:none}
- tbody td.amount{grid-column:2;grid-row:2/span 4;align-self:center;font-size:16px;font-weight:700;color:var(--ink)}
+ tbody td[data-l] small{display:inline;font-size:inherit}
+ tbody td.amount{grid-column:2;grid-row:2/span 4;align-self:center;font-size:16px;font-weight:700}
  tr.tot{display:none}
 }
-@media print{body{background:#fff}.paper{box-shadow:none;margin:0;max-width:none;border-radius:0;padding:0}.tools{display:none}@page{margin:12mm}}
+@media print{body{background:#fff;font-size:13.5px}.paper{box-shadow:none;margin:0;max-width:none;border-radius:0}.tools{display:none}@page{margin:8mm}
+ .band{padding-top:18px;padding-bottom:16px}.parties{padding-top:16px}.due{padding:10px 16px}table{margin-top:14px}td{padding:8px 10px}.below{padding-top:14px;padding-bottom:14px}.blk{margin-bottom:10px}.sign{margin-top:12px}}
 </style>
 </head>
 <body>
 <?php if (!$v || !$c): ?>
 <div class="miss"><h1>Invoice not found</h1><p>Please check the link in your message, or call <?= e($co) ?> on <a href="tel:<?= e($phoneDigits) ?>"><?= e(biz('phone')) ?></a>.</p></div>
-<?php else: ?>
+<?php else: $stamp = stamp_data_uri(); ?>
 <main class="paper">
-  <header class="co">
-    <div>
-      <h1><?= e($co) ?></h1>
-      <p><?= e(biz('address')) ?><br>Phone no.: <?= e(biz('phone')) ?><br>Email: <?= e(biz('email')) ?>
-      <?php if (biz('gstin') !== ''): ?><br>GSTIN: <?= e(biz('gstin')) ?><?php endif ?>
-      <?php if (biz('state') !== ''): ?><br>State: <?= e(biz('state')) ?><?php endif ?></p>
+  <header class="band pad">
+    <div class="co">
+      <svg viewBox="340 -10 860 430" aria-hidden="true"><path fill="#f75d1f" d="M361 390 768 9l407 381h-80L768 95 441 390zM682 234h178v162H682z"/></svg>
+      <div>
+        <h1><?= e($co) ?></h1>
+        <p><?= e(biz('address')) ?><br>Phone no.: <?= e(biz('phone')) ?> · Email: <?= e(biz('email')) ?>
+        <?php if (biz('gstin') !== ''): ?><br>GSTIN: <b><?= e(biz('gstin')) ?></b><?php endif ?><?php if (biz('state') !== ''): ?> · State: <?= e(biz('state')) ?><?php endif ?></p>
+      </div>
     </div>
-    <svg viewBox="340 -10 860 430" aria-hidden="true"><path fill="#f75d1f" d="M361 390 768 9l407 381h-80L768 95 441 390zM682 234h178v162H682z"/></svg>
+    <div class="title"><small><?= $gst ? 'Tax Invoice' : 'Invoice' ?></small><strong><?= e($inv['no']) ?></strong><span>Date: <?= e(dmy($inv['date'])) ?></span></div>
   </header>
 
-  <h2 class="title"><?= $gst ? 'Tax Invoice' : 'Invoice' ?></h2>
-
-  <section class="parties">
-    <div>
-      <h2>Bill To</h2>
-      <p><b><?= e(mb_strtoupper($c['name'])) ?></b><br><?= e(trim(($c['house'] ?? '') . ', ' . $c['address'], ', ')) ?><br>Contact No.: <?= e($c['phone']) ?>
-      <?php if (!empty($c['gstin'])): ?><br>GSTIN Number: <?= e($c['gstin']) ?><?php endif ?></p>
+  <section class="parties pad">
+    <div class="box">
+      <span class="lbl">Bill To</span>
+      <b class="name"><?= e(mb_strtoupper($c['name'])) ?></b>
+      <p><?= e(trim(($c['house'] ?? '') . ', ' . $c['address'], ', ')) ?><br>Contact No.: <?= e($c['phone']) ?>
+      <?php if (!empty($c['gstin'])): ?><br>GSTIN Number: <b><?= e($c['gstin']) ?></b><?php endif ?></p>
     </div>
-    <div class="details">
-      <h2>Invoice Details</h2>
-      <p>Invoice No.: <?= e($inv['no']) ?><br>Date: <?= e(dmy($inv['date'])) ?>
-      <?php if (!$paid && !empty($inv['due'])): ?><br>Due Date: <?= e(dmy($inv['due'])) ?><?php endif ?>
-      <?php if (!empty($inv['pos'])): ?><br>Place of Supply: <?= e($inv['pos']) ?><?php endif ?></p>
-      <span class="badge<?= $paid ? ' paid' : '' ?>"><?= $paid ? '✓ Paid' : 'Payment due' ?></span>
+    <div class="box">
+      <span class="lbl">Invoice Details</span>
+      <dl class="kv">
+        <dt>Invoice No.</dt><dd><?= e($inv['no']) ?></dd>
+        <dt>Date</dt><dd><?= e(dmy($inv['date'])) ?></dd>
+        <?php if (!$paid && !empty($inv['due'])): ?><dt>Due Date</dt><dd><?= e(dmy($inv['due'])) ?></dd><?php endif ?>
+        <?php if (!empty($inv['pos'])): ?><dt>Place of Supply</dt><dd><?= e($inv['pos']) ?></dd><?php endif ?>
+      </dl>
     </div>
   </section>
 
-  <table>
-    <thead><tr><th>#</th><th>Item name</th><th>HSN/ SAC</th><th class="n">Quantity</th><th class="n">Price/ unit</th><?php if ($gst): ?><th class="n">GST</th><?php endif ?><th class="n">Amount</th></tr></thead>
-    <tbody>
-    <?php $qsum = 0; foreach ($lines as $i => $l): $tax = round($l['a'] * $t['rate'] / 100, 2); $qsum += $l['q']; ?>
-      <tr>
-        <td><?= $i + 1 ?></td>
-        <td class="item"><?= e($l['d']) ?></td>
-        <td data-l="HSN/SAC"><?= e($l['s']) ?></td>
-        <td class="n" data-l="Qty"><?= e(qty($l['q'])) ?></td>
-        <td class="n" data-l="Price/unit"><?= e(inr($l['p'])) ?></td>
-        <?php if ($gst): ?><td class="n" data-l="GST"><?= e(inr($tax)) ?><br> (<?= e(pct($t['rate'])) ?>)</td><?php endif ?>
-        <td class="n amount"><?= e(inr($l['a'] + $tax)) ?></td>
-      </tr>
-    <?php endforeach ?>
-      <tr class="tot"><td></td><td>Total</td><td></td><td class="n"><?= e(qty($qsum)) ?></td><td></td><?php if ($gst): ?><td class="n"><?= e(inr($t['tax'])) ?></td><?php endif ?><td class="n"><?= e(inr($t['total'])) ?></td></tr>
-    </tbody>
-  </table>
+  <div class="pad">
+    <div class="due<?= $paid ? ' paid' : '' ?>">
+      <div><span class="lbl"><?= $paid ? 'Amount paid' : 'Amount due' ?></span><strong><?= e(inr($t['total'])) ?></strong></div>
+      <em><?= $paid ? '✓ Payment received' : (!empty($inv['due']) ? 'Please pay by ' . e(date('j M Y', strtotime($inv['due']))) : 'Payment due') ?></em>
+    </div>
 
-  <section class="below">
+    <table>
+      <thead><tr><th>#</th><th>Item name</th><th>HSN/ SAC</th><th class="n">Qty</th><th class="n">Price/ unit</th><?php if ($gst): ?><th class="n">GST</th><?php endif ?><th class="n">Amount</th></tr></thead>
+      <tbody>
+      <?php $qsum = 0; foreach ($lines as $i => $l): $tax = round($l['a'] * $t['rate'] / 100, 2); $qsum += $l['q']; ?>
+        <tr>
+          <td class="num"><?= $i + 1 ?></td>
+          <td class="item"><?= e($l['d']) ?></td>
+          <td data-l="HSN/SAC"><?= e($l['s']) ?></td>
+          <td class="n" data-l="Qty"><?= e(qty($l['q'])) ?></td>
+          <td class="n" data-l="Price/unit"><?= e(inr($l['p'])) ?></td>
+          <?php if ($gst): ?><td class="n" data-l="GST"><?= e(inr($tax)) ?> <small>(<?= e(pct($t['rate'])) ?>)</small></td><?php endif ?>
+          <td class="n amount"><?= e(inr($l['a'] + $tax)) ?></td>
+        </tr>
+      <?php endforeach ?>
+        <tr class="tot"><td></td><td>Total</td><td></td><td class="n"><?= e(qty($qsum)) ?></td><td></td><?php if ($gst): ?><td class="n"><?= e(inr($t['tax'])) ?></td><?php endif ?><td class="n"><?= e(inr($t['total'])) ?></td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <section class="below pad">
     <div>
-      <div class="blk"><h3>Invoice Amount In Words</h3><p><?= e(in_words($t['total'])) ?></p></div>
-      <?php if (($inv['note'] ?? '') !== ''): ?><div class="blk"><h3>Description</h3><p><?= e($inv['note']) ?></p></div><?php endif ?>
-      <?php if (biz('terms') !== ''): ?><div class="blk"><h3>Terms And Conditions</h3><p><?= e(biz('terms')) ?></p></div><?php endif ?>
-      <?php if (!$paid && (biz('account') !== '' || biz('upi') !== '')): ?>
-      <div class="blk"><h3>Pay To:</h3><p>
-        <?php if (biz('bank') !== ''): ?>Bank Name: <?= e(biz('bank')) ?><br><?php endif ?>
-        <?php if (biz('account') !== ''): ?>Bank Account No.: <?= e(biz('account')) ?><br><?php endif ?>
-        <?php if (biz('ifsc') !== ''): ?>Bank IFSC code: <?= e(biz('ifsc')) ?><br><?php endif ?>
-        <?php if (biz('holder') !== ''): ?>Account Holder's Name: <?= e(biz('holder')) ?><br><?php endif ?>
-        <?php if (biz('upi') !== ''): ?>UPI ID: <?= e(biz('upi')) ?><?php endif ?></p></div>
+      <div class="blk"><span class="lbl">Invoice Amount In Words</span><p class="words"><?= e(in_words($t['total'])) ?></p></div>
+      <?php if (($inv['note'] ?? '') !== ''): ?><div class="blk"><span class="lbl">Description</span><p><?= e($inv['note']) ?></p></div><?php endif ?>
+      <?php if (biz('terms') !== ''): ?><div class="blk"><span class="lbl">Terms And Conditions</span><p><?= e(biz('terms')) ?></p></div><?php endif ?>
+      <?php if (!$paid && $hasBank): ?>
+      <div class="pay"><span class="lbl">Pay To</span><dl class="kv">
+        <?php if (biz('bank') !== ''): ?><dt>Bank Name</dt><dd><?= e(biz('bank')) ?></dd><?php endif ?>
+        <?php if (biz('account') !== ''): ?><dt>Account No.</dt><dd><?= e(biz('account')) ?></dd><?php endif ?>
+        <?php if (biz('ifsc') !== ''): ?><dt>IFSC code</dt><dd><?= e(biz('ifsc')) ?></dd><?php endif ?>
+        <?php if (biz('holder') !== ''): ?><dt>Account Holder</dt><dd><?= e(biz('holder')) ?></dd><?php endif ?>
+        <?php if (biz('upi') !== ''): ?><dt>UPI ID</dt><dd><?= e(biz('upi')) ?></dd><?php endif ?>
+      </dl></div>
       <?php endif ?>
     </div>
     <div>
@@ -165,11 +211,16 @@ tr.tot td{font-weight:700;border-bottom:2px solid #8d8a83;border-top:2px solid #
         <p><span>SGST@<?= e(pct($t['rate'] / 2)) ?></span><span><?= e(inr($t['tax'] / 2)) ?></span></p>
         <?php endif ?>
         <p class="grand"><span>Total</span><span><?= e(inr($t['total'])) ?></span></p>
-        <?php if ($paid): ?><p><span>Received</span><span><?= e(inr($t['total'])) ?></span></p><p><b>Balance</b><b><?= e(inr(0)) ?></b></p><?php endif ?>
+        <?php if ($paid): ?><p><span>Received</span><span><?= e(inr($t['total'])) ?></span></p><p class="bal"><span>Balance</span><span><?= e(inr(0)) ?></span></p><?php endif ?>
       </div>
-      <div class="sign"><p>For: <?= e(mb_strtoupper($co)) ?></p><div class="space"></div><b>Authorized Signatory</b></div>
+      <div class="sign">
+        <p>For: <?= e(mb_strtoupper($co)) ?></p>
+        <?php if ($stamp !== ''): ?><img src="<?= e($stamp) ?>" alt="Stamp and signature"><?php else: ?><div class="space"></div><?php endif ?>
+        <b>Authorized Signatory</b>
+      </div>
     </div>
   </section>
+  <footer class="foot pad">Thank you for choosing <?= e($co) ?>.</footer>
 </main>
 <div class="tools"><button onclick="print()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 9V3h12v6M6 18H4v-7h16v7h-2M8 14h8v7H8z"/></svg>Print or save as PDF</button><a href="https://wa.me/91<?= e(substr($phoneDigits, -10)) ?>"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.3 14.1c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .1-3.3-.8-2.8-1.2-4.6-4-4.7-4.2-.1-.2-1.1-1.5-1.1-2.9s.7-2 1-2.3c.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.9 2.1c.1.2.1.4 0 .5l-.3.5-.4.4c-.1.1-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.2 1 2.1 1.4 2.4 1.5.3.2.5.1.6-.1l.9-1c.2-.3.4-.2.6-.1l2 .9c.3.2.5.2.5.3.1.2.1.7-.1 1.1z"/></svg>Question? WhatsApp us</a></div>
 <?php endif ?>
